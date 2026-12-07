@@ -26,14 +26,14 @@ export namespace yolos {
         BoundingBox(int x_, int y_, int width_, int height_)
             : x(x_), y(y_), width(width_), height(height_) {}
 
-        /// @brief Compute area of the bounding box
-        [[nodiscard]] float area() const noexcept
+        /// @brief Compute the area of the bounding box
+        [[nodiscard]] float Area() const noexcept
         {
             return static_cast<float>(width * height);
         }
 
         /// @brief Compute intersection with another bounding box
-        [[nodiscard]] BoundingBox intersect(const BoundingBox& other) const noexcept
+        [[nodiscard]] BoundingBox Intersect(BoundingBox const& other) const noexcept
         {
             int xStart = std::max(x, other.x);
             int yStart = std::max(y, other.y);
@@ -45,11 +45,11 @@ export namespace yolos {
         }
 
         /// @brief Compute IoU (Intersection over Union) with another bounding box
-        [[nodiscard]] float iou(const BoundingBox& other) const noexcept
+        [[nodiscard]] float Iou(BoundingBox const& other) const noexcept
         {
-            BoundingBox inter = intersect(other);
-            float interArea = inter.area();
-            float unionArea = area() + other.area() - interArea;
+            BoundingBox inter = Intersect(other);
+            float interArea = inter.Area();
+            float unionArea = Area() + other.Area() - interArea;
             return (unionArea > 0.0f) ? (interArea / unionArea) : 0.0f;
         }
     };
@@ -69,8 +69,8 @@ export namespace yolos {
         OrientedBoundingBox(float x_, float y_, float width_, float height_, float angle_)
             : x(x_), y(y_), width(width_), height(height_), angle(angle_) {}
 
-        /// @brief Compute area of the oriented bounding box
-        [[nodiscard]] float area() const noexcept
+        /// @brief Compute the area of the oriented bounding box
+        [[nodiscard]] float Area() const noexcept
         {
             return width * height;
         }
@@ -93,9 +93,9 @@ export namespace yolos {
     // ============================================================================
     // Skeleton connections for COCO pose format (17 keypoints)
     // ============================================================================
-    inline const std::vector<std::pair<int, int>>& getPoseSkeleton()
+    inline std::vector<std::pair<int, int>> const& get_pose_skeleton()
     {
-        static const std::vector<std::pair<int, int>> POSE_SKELETON = {
+        static std::vector<std::pair<int, int>> const POSE_SKELETON = {
             // Face connections
             {  0,  1 },
             {  0,  2 },

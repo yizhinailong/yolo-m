@@ -27,7 +27,7 @@ import yolos.core.version;
 // Key capabilities over standard YOLO:
 //   - Dynamic class vocabulary: set classes via vector<string> or at export time
 //   - Agnostic NMS (default): class-unaware suppression for large vocabularies
-//   - setClasses() API: switch vocabulary without reloading the model
+//   - SetClasses() API: switch vocabulary without reloading the model
 //
 // Export workflow (Python):
 //   model = YOLOE("yoloe-26s-seg.pt")
@@ -38,287 +38,313 @@ import yolos.core.version;
 //   YOLOs-CPP Team, https://github.com/Geekgineer/YOLOs-CPP
 // ============================================================================
 
-export namespace yolos {
-    namespace yoloe {
+export namespace yolos::yoloe {
 
-        namespace detail {
+    namespace detail {
 
-            /// Inline class names must match the ONNX export (same count as model.set_classes() in Python).
-            inline void validateInlineClassesMatchOnnxExport(const std::vector<std::string>& user, const std::vector<std::string>& exportedFromMetadata)
-            {
-                if (exportedFromMetadata.empty()) {
-                    return;
-                }
-                if (user.size() != exportedFromMetadata.size()) {
-                    std::ostringstream os;
-                    os << "YOLOE: passed " << user.size() << " class name(s), but this ONNX was exported with "
-                       << exportedFromMetadata.size() << ".\n"
-                       << "Exported vocabulary (from ONNX metadata): ";
-                    for (size_t i = 0; i < exportedFromMetadata.size(); ++i) {
-                        if (i) {
-                            os << ", ";
-                        }
-                        os << "'" << exportedFromMetadata[i] << "'";
+        /// Inline class names must match the ONNX export (same count as model.set_classes() in Python).
+        inline void validate_inline_classes_match_onnx_export(
+            std::vector<std::string> const& user,
+            std::vector<std::string> const& exportedFromMetadata)
+        {
+            if (exportedFromMetadata.empty()) {
+                return;
+            }
+            if (user.size() != exportedFromMetadata.size()) {
+                std::ostringstream os;
+                os << "YOLOE: passed " << user.size() << " class name(s), but this ONNX was exported with "
+                   << exportedFromMetadata.size() << ".\n"
+                   << "Exported vocabulary (from ONNX metadata): ";
+                for (size_t i = 0; i < exportedFromMetadata.size(); ++i) {
+                    if (i) {
+                        os << ", ";
                     }
-                    os << "\nUse the same list and order as in Python `model.set_classes([...])` before export, " "or create a new ONNX (see scripts/export_yoloe_classes.py).";
-                    throw std::invalid_argument(os.str());
+                    os << "'" << exportedFromMetadata[i] << "'";
                 }
+                os << "\nUse the same list and order as in Python `model.set_classes([...])` before export, " "or create a new ONNX (see scripts/export_yoloe_classes.py).";
+                throw std::invalid_argument(os.str());
             }
-
-        } // namespace detail
-
-        // ============================================================================
-        // YOLOEDetector
-        // ============================================================================
-
-        /// @brief Open-vocabulary YOLO detector.
-        ///
-        /// Wraps YOLODetector with:
-        ///   - Inline class names for text-prompt ONNX (must match Python export)
-        ///   - Agnostic NMS enabled by default (recommended for large vocabularies)
-        ///   - setClasses() to relabel fixed output channels (same cardinality as export)
-        ///
-        /// Compatible with any YOLOE-11x or YOLOE-26x detection model exported to ONNX.
-        class YOLOEDetector : public det::YOLODetector {
-        public:
-            /// @brief Construct from inline class names (text-prompt or few-class mode)
-            /// @param modelPath Path to the ONNX model (exported after set_classes())
-            /// @param classNames Class names that were used during model.set_classes() in Python
-            /// @param useGPU Whether to use CUDA GPU for inference
-            /// @param agnosticNms Use class-agnostic NMS (recommended; suppresses across classes)
-            YOLOEDetector(const std::string& modelPath, const std::vector<std::string>& classNames, bool useGPU = false, bool agnosticNms = true)
-                : det::YOLODetector(modelPath, "", useGPU, YOLOVersion::Auto)
-            {
-                if (classNames.empty()) {
-                    throw std::invalid_argument("YOLOEDetector: classNames must not be empty");
-                }
-                detail::validateInlineClassesMatchOnnxExport(classNames, getExportedClassNamesFromMetadata());
-                classNames_ = classNames;
-                classColors_ = drawing::generateColors(classNames_);
-                agnosticNms_ = agnosticNms;
-            }
-
-            /// @brief Construct from a labels file (prompt-free / large fixed vocabulary)
-            /// @param modelPath Path to the ONNX model (prompt-free, e.g. yoloe-26s-seg-pf.pt exported)
-            /// @param labelsPath One class name per line; line count must match the PF ONNX export
-            /// @param useGPU Whether to use CUDA GPU for inference
-            /// @param agnosticNms Use class-agnostic NMS (recommended; suppresses across classes)
-            YOLOEDetector(const std::string& modelPath, const std::string& labelsPath, bool useGPU = false, bool agnosticNms = true)
-                : det::YOLODetector(modelPath, labelsPath, useGPU, YOLOVersion::Auto)
-            {
-                agnosticNms_ = agnosticNms;
-            }
-
-            /// @brief Construct from a model held in memory plus inline class names
-            /// @param modelData Pointer to the serialized ONNX model bytes
-            /// @param modelSize Size of the buffer in bytes
-            /// @param classNames Class names that were used during model.set_classes() in Python
-            /// @param useGPU Whether to use CUDA GPU for inference
-            /// @param agnosticNms Use class-agnostic NMS (recommended; suppresses across classes)
-            /// @note ONNX Runtime copies the buffer during session creation, so
-            ///       @p modelData may be freed once the constructor returns.
-            YOLOEDetector(const void* modelData, size_t modelSize, const std::vector<std::string>& classNames, bool useGPU = false, bool agnosticNms = true)
-                : det::YOLODetector(modelData, modelSize, classNames, useGPU, YOLOVersion::Auto)
-            {
-                if (classNames.empty()) {
-                    throw std::invalid_argument("YOLOEDetector: classNames must not be empty");
-                }
-                detail::validateInlineClassesMatchOnnxExport(classNames, getExportedClassNamesFromMetadata());
-                agnosticNms_ = agnosticNms;
-            }
-
-            virtual ~YOLOEDetector() = default;
-
-            /// @brief Relabel fixed output channels without reloading the model.
-            ///
-            /// Same count and order as export; not for adding new concepts without a new ONNX.
-            /// @param classNames Names aligned to the model's output channels
-            void setClasses(const std::vector<std::string>& classNames)
-            {
-                if (classNames.empty()) {
-                    throw std::invalid_argument("YOLOEDetector::setClasses: classNames must not be empty");
-                }
-                detail::validateInlineClassesMatchOnnxExport(classNames, getExportedClassNamesFromMetadata());
-                classNames_ = classNames;
-                classColors_ = drawing::generateColors(classNames_);
-            }
-        };
-
-        // ============================================================================
-        // YOLOESegDetector
-        // ============================================================================
-
-        /// @brief Open-vocabulary YOLO instance segmentation detector.
-        ///
-        /// Wraps YOLOSegDetector with:
-        ///   - Inline class names for text-prompt ONNX (must match Python export)
-        ///   - Agnostic NMS enabled by default (recommended for large vocabularies)
-        ///   - setClasses() to relabel fixed output channels (same cardinality as export)
-        ///
-        /// Compatible with any YOLOE-11x-seg or YOLOE-26x-seg model exported to ONNX.
-        /// Segmentation masks are returned in results[i].mask (CV_8UC1, original image size).
-        class YOLOESegDetector : public seg::YOLOSegDetector {
-        public:
-            /// @brief Construct from inline class names (text-prompt or few-class mode)
-            /// @param modelPath Path to the ONNX model (exported after set_classes())
-            /// @param classNames Class names that were used during model.set_classes() in Python
-            /// @param useGPU Whether to use CUDA GPU for inference
-            /// @param agnosticNms Use class-agnostic NMS (recommended; suppresses across classes)
-            YOLOESegDetector(const std::string& modelPath, const std::vector<std::string>& classNames, bool useGPU = false, bool agnosticNms = true)
-                : seg::YOLOSegDetector(modelPath, "", useGPU)
-            {
-                if (classNames.empty()) {
-                    throw std::invalid_argument("YOLOESegDetector: classNames must not be empty");
-                }
-                detail::validateInlineClassesMatchOnnxExport(classNames, getExportedClassNamesFromMetadata());
-                classNames_ = classNames;
-                classColors_ = drawing::generateColors(classNames_);
-                agnosticNms_ = agnosticNms;
-            }
-
-            /// @brief Construct from a labels file (prompt-free / large fixed vocabulary)
-            /// @param modelPath Path to the ONNX model (prompt-free, e.g. yoloe-26s-seg-pf.pt exported)
-            /// @param labelsPath One class name per line; line count must match the PF ONNX export
-            /// @param useGPU Whether to use CUDA GPU for inference
-            /// @param agnosticNms Use class-agnostic NMS (recommended; suppresses across classes)
-            YOLOESegDetector(const std::string& modelPath, const std::string& labelsPath, bool useGPU = false, bool agnosticNms = true)
-                : seg::YOLOSegDetector(modelPath, labelsPath, useGPU)
-            {
-                agnosticNms_ = agnosticNms;
-            }
-
-            /// @brief Construct from a model held in memory plus inline class names
-            /// @param modelData Pointer to the serialized ONNX model bytes
-            /// @param modelSize Size of the buffer in bytes
-            /// @param classNames Class names that were used during model.set_classes() in Python
-            /// @param useGPU Whether to use CUDA GPU for inference
-            /// @param agnosticNms Use class-agnostic NMS (recommended; suppresses across classes)
-            /// @note ONNX Runtime copies the buffer during session creation, so
-            ///       @p modelData may be freed once the constructor returns.
-            YOLOESegDetector(const void* modelData, size_t modelSize, const std::vector<std::string>& classNames, bool useGPU = false, bool agnosticNms = true)
-                : seg::YOLOSegDetector(modelData, modelSize, classNames, useGPU)
-            {
-                if (classNames.empty()) {
-                    throw std::invalid_argument("YOLOESegDetector: classNames must not be empty");
-                }
-                detail::validateInlineClassesMatchOnnxExport(classNames, getExportedClassNamesFromMetadata());
-                agnosticNms_ = agnosticNms;
-            }
-
-            virtual ~YOLOESegDetector() = default;
-
-            /// @brief Relabel fixed output channels without reloading the model.
-            ///
-            /// Same count and order as export; not for adding new concepts without a new ONNX.
-            /// @param classNames Names aligned to the model's output channels
-            void setClasses(const std::vector<std::string>& classNames)
-            {
-                if (classNames.empty()) {
-                    throw std::invalid_argument("YOLOESegDetector::setClasses: classNames must not be empty");
-                }
-                detail::validateInlineClassesMatchOnnxExport(classNames, getExportedClassNamesFromMetadata());
-                classNames_ = classNames;
-                classColors_ = drawing::generateColors(classNames_);
-            }
-        };
-
-        // ============================================================================
-        // Factory Functions
-        // ============================================================================
-
-        /// @brief Create a YOLOE open-vocabulary detector from inline class names.
-        /// @param modelPath Path to the ONNX model
-        /// @param classNames Class names used when exporting the model
-        /// @param useGPU Whether to use CUDA GPU
-        /// @param agnosticNms Use class-agnostic NMS (default true)
-        /// @return Unique pointer to YOLOEDetector
-        inline std::unique_ptr<YOLOEDetector> createYOLOEDetector(
-            const std::string& modelPath,
-            const std::vector<std::string>& classNames,
-            bool useGPU = false,
-            bool agnosticNms = true)
-        {
-            return std::make_unique<YOLOEDetector>(modelPath, classNames, useGPU, agnosticNms);
         }
 
-        /// @brief Create a YOLOE open-vocabulary detector from a labels file.
-        /// @param modelPath Path to the ONNX model
-        /// @param labelsPath One name per line (prompt-free: count must match the ONNX)
-        /// @param useGPU Whether to use CUDA GPU
-        /// @param agnosticNms Use class-agnostic NMS (default true)
-        /// @return Unique pointer to YOLOEDetector
-        inline std::unique_ptr<YOLOEDetector> createYOLOEDetector(
-            const std::string& modelPath,
-            const std::string& labelsPath,
+    } // namespace detail
+
+    // ============================================================================
+    // YOLOEDetector
+    // ============================================================================
+
+    /// @brief Open-vocabulary YOLO detector.
+    ///
+    /// Wraps YOLODetector with:
+    ///   - Inline class names for text-prompt ONNX (must match Python export)
+    ///   - Agnostic NMS enabled by default (recommended for large vocabularies)
+    ///   - SetClasses() to relabel fixed output channels (same cardinality as export)
+    ///
+    /// Compatible with any YOLOE-11x or YOLOE-26x detection model exported to ONNX.
+    class YOLOEDetector : public det::YOLODetector {
+    public:
+        /// @brief Construct from inline class names (text-prompt or few-class mode)
+        /// @param modelPath Path to the ONNX model (exported after set_classes())
+        /// @param classNames Class names that were used during model.set_classes() in Python
+        /// @param useGPU Whether to use CUDA GPU for inference
+        /// @param agnosticNms Use class-agnostic NMS (recommended; suppresses across classes)
+        YOLOEDetector(
+            std::string const& modelPath,
+            std::vector<std::string> const& classNames,
             bool useGPU = false,
             bool agnosticNms = true)
+            : det::YOLODetector(modelPath, "", useGPU, YOLOVersion::Auto)
         {
-            return std::make_unique<YOLOEDetector>(modelPath, labelsPath, useGPU, agnosticNms);
+            if (classNames.empty()) {
+                throw std::invalid_argument("YOLOEDetector: classNames must not be empty");
+            }
+            detail::validate_inline_classes_match_onnx_export(classNames, GetExportedClassNamesFromMetadata());
+            m_class_names = classNames;
+            m_class_colors = drawing::generate_colors(m_class_names);
+            m_agnostic_nms = agnosticNms;
         }
 
-        /// @brief Create a YOLOE open-vocabulary segmentation detector from inline class names.
-        /// @param modelPath Path to the ONNX model
-        /// @param classNames Class names used when exporting the model
-        /// @param useGPU Whether to use CUDA GPU
-        /// @param agnosticNms Use class-agnostic NMS (default true)
-        /// @return Unique pointer to YOLOESegDetector
-        inline std::unique_ptr<YOLOESegDetector> createYOLOESegDetector(
-            const std::string& modelPath,
-            const std::vector<std::string>& classNames,
+        /// @brief Construct from a labels file (prompt-free / large fixed vocabulary)
+        /// @param modelPath Path to the ONNX model (prompt-free, e.g. yoloe-26s-seg-pf.pt exported)
+        /// @param labelsPath One class name per line; line count must match the PF ONNX export
+        /// @param useGPU Whether to use CUDA GPU for inference
+        /// @param agnosticNms Use class-agnostic NMS (recommended; suppresses across classes)
+        YOLOEDetector(
+            std::string const& modelPath,
+            std::string const& labelsPath,
             bool useGPU = false,
             bool agnosticNms = true)
+            : det::YOLODetector(modelPath, labelsPath, useGPU, YOLOVersion::Auto)
         {
-            return std::make_unique<YOLOESegDetector>(modelPath, classNames, useGPU, agnosticNms);
+            m_agnostic_nms = agnosticNms;
         }
 
-        /// @brief Create a YOLOE open-vocabulary segmentation detector from a labels file.
-        /// @param modelPath Path to the ONNX model
-        /// @param labelsPath One name per line (prompt-free: count must match the ONNX)
-        /// @param useGPU Whether to use CUDA GPU
-        /// @param agnosticNms Use class-agnostic NMS (default true)
-        /// @return Unique pointer to YOLOESegDetector
-        inline std::unique_ptr<YOLOESegDetector> createYOLOESegDetector(
-            const std::string& modelPath,
-            const std::string& labelsPath,
-            bool useGPU = false,
-            bool agnosticNms = true)
-        {
-            return std::make_unique<YOLOESegDetector>(modelPath, labelsPath, useGPU, agnosticNms);
-        }
-
-        /// @brief Create a YOLOE open-vocabulary detector from a model held in memory.
+        /// @brief Construct from a model held in memory plus inline class names
         /// @param modelData Pointer to the serialized ONNX model bytes
         /// @param modelSize Size of the buffer in bytes
-        /// @param classNames Class names used when exporting the model
-        /// @param useGPU Whether to use CUDA GPU
-        /// @param agnosticNms Use class-agnostic NMS (default true)
-        /// @return Unique pointer to YOLOEDetector
-        inline std::unique_ptr<YOLOEDetector> createYOLOEDetectorFromMemory(
-            const void* modelData,
+        /// @param classNames Class names that were used during model.set_classes() in Python
+        /// @param useGPU Whether to use CUDA GPU for inference
+        /// @param agnosticNms Use class-agnostic NMS (recommended; suppresses across classes)
+        /// @note ONNX Runtime copies the buffer during session creation, so
+        ///       @p modelData may be freed once the constructor returns.
+        YOLOEDetector(
+            void const* modelData,
             size_t modelSize,
-            const std::vector<std::string>& classNames,
+            std::vector<std::string> const& classNames,
             bool useGPU = false,
             bool agnosticNms = true)
+            : det::YOLODetector(modelData, modelSize, classNames, useGPU, YOLOVersion::Auto)
         {
-            return std::make_unique<YOLOEDetector>(modelData, modelSize, classNames, useGPU, agnosticNms);
+            if (classNames.empty()) {
+                throw std::invalid_argument("YOLOEDetector: classNames must not be empty");
+            }
+            detail::validate_inline_classes_match_onnx_export(classNames, GetExportedClassNamesFromMetadata());
+            m_agnostic_nms = agnosticNms;
         }
 
-        /// @brief Create a YOLOE open-vocabulary segmentation detector from a model held in memory.
+        virtual ~YOLOEDetector() = default;
+
+        /// @brief Relabel fixed output channels without reloading the model.
+        ///
+        /// Same count and order as export; not for adding new concepts without a new ONNX.
+        /// @param classNames Names aligned to the model's output channels
+        void SetClasses(std::vector<std::string> const& classNames)
+        {
+            if (classNames.empty()) {
+                throw std::invalid_argument("YOLOEDetector::SetClasses: classNames must not be empty");
+            }
+            detail::validate_inline_classes_match_onnx_export(classNames, GetExportedClassNamesFromMetadata());
+            m_class_names = classNames;
+            m_class_colors = drawing::generate_colors(m_class_names);
+        }
+    };
+
+    // ============================================================================
+    // YOLOESegDetector
+    // ============================================================================
+
+    /// @brief Open-vocabulary YOLO instance segmentation detector.
+    ///
+    /// Wraps YOLOSegDetector with:
+    ///   - Inline class names for text-prompt ONNX (must match Python export)
+    ///   - Agnostic NMS enabled by default (recommended for large vocabularies)
+    ///   - SetClasses() to relabel fixed output channels (same cardinality as export)
+    ///
+    /// Compatible with any YOLOE-11x-seg or YOLOE-26x-seg model exported to ONNX.
+    /// Segmentation masks are returned in results[i].mask (CV_8UC1, original image size).
+    class YOLOESegDetector : public seg::YOLOSegDetector {
+    public:
+        /// @brief Construct from inline class names (text-prompt or few-class mode)
+        /// @param modelPath Path to the ONNX model (exported after set_classes())
+        /// @param classNames Class names that were used during model.set_classes() in Python
+        /// @param useGPU Whether to use CUDA GPU for inference
+        /// @param agnosticNms Use class-agnostic NMS (recommended; suppresses across classes)
+        YOLOESegDetector(
+            std::string const& modelPath,
+            std::vector<std::string> const& classNames,
+            bool useGPU = false,
+            bool agnosticNms = true)
+            : seg::YOLOSegDetector(modelPath, "", useGPU)
+        {
+            if (classNames.empty()) {
+                throw std::invalid_argument("YOLOESegDetector: classNames must not be empty");
+            }
+            detail::validate_inline_classes_match_onnx_export(classNames, GetExportedClassNamesFromMetadata());
+            m_class_names = classNames;
+            m_class_colors = drawing::generate_colors(m_class_names);
+            m_agnostic_nms = agnosticNms;
+        }
+
+        /// @brief Construct from a labels file (prompt-free / large fixed vocabulary)
+        /// @param modelPath Path to the ONNX model (prompt-free, e.g. yoloe-26s-seg-pf.pt exported)
+        /// @param labelsPath One class name per line; line count must match the PF ONNX export
+        /// @param useGPU Whether to use CUDA GPU for inference
+        /// @param agnosticNms Use class-agnostic NMS (recommended; suppresses across classes)
+        YOLOESegDetector(
+            std::string const& modelPath,
+            std::string const& labelsPath,
+            bool useGPU = false,
+            bool agnosticNms = true)
+            : seg::YOLOSegDetector(modelPath, labelsPath, useGPU)
+        {
+            m_agnostic_nms = agnosticNms;
+        }
+
+        /// @brief Construct from a model held in memory plus inline class names
         /// @param modelData Pointer to the serialized ONNX model bytes
         /// @param modelSize Size of the buffer in bytes
-        /// @param classNames Class names used when exporting the model
-        /// @param useGPU Whether to use CUDA GPU
-        /// @param agnosticNms Use class-agnostic NMS (default true)
-        /// @return Unique pointer to YOLOESegDetector
-        inline std::unique_ptr<YOLOESegDetector> createYOLOESegDetectorFromMemory(
-            const void* modelData,
+        /// @param classNames Class names that were used during model.set_classes() in Python
+        /// @param useGPU Whether to use CUDA GPU for inference
+        /// @param agnosticNms Use class-agnostic NMS (recommended; suppresses across classes)
+        /// @note ONNX Runtime copies the buffer during session creation, so
+        ///       @p modelData may be freed once the constructor returns.
+        YOLOESegDetector(
+            void const* modelData,
             size_t modelSize,
-            const std::vector<std::string>& classNames,
+            std::vector<std::string> const& classNames,
             bool useGPU = false,
             bool agnosticNms = true)
+            : seg::YOLOSegDetector(modelData, modelSize, classNames, useGPU)
         {
-            return std::make_unique<YOLOESegDetector>(modelData, modelSize, classNames, useGPU, agnosticNms);
+            if (classNames.empty()) {
+                throw std::invalid_argument("YOLOESegDetector: classNames must not be empty");
+            }
+            detail::validate_inline_classes_match_onnx_export(classNames, GetExportedClassNamesFromMetadata());
+            m_agnostic_nms = agnosticNms;
         }
 
-    } // namespace yoloe
-} // namespace yolos
+        virtual ~YOLOESegDetector() = default;
+
+        /// @brief Relabel fixed output channels without reloading the model.
+        ///
+        /// Same count and order as export; not for adding new concepts without a new ONNX.
+        /// @param classNames Names aligned to the model's output channels
+        void SetClasses(std::vector<std::string> const& classNames)
+        {
+            if (classNames.empty()) {
+                throw std::invalid_argument("YOLOESegDetector::SetClasses: classNames must not be empty");
+            }
+            detail::validate_inline_classes_match_onnx_export(classNames, GetExportedClassNamesFromMetadata());
+            m_class_names = classNames;
+            m_class_colors = drawing::generate_colors(m_class_names);
+        }
+    };
+
+    // ============================================================================
+    // Factory Functions
+    // ============================================================================
+
+    /// @brief Create a YOLOE open-vocabulary detector from inline class names.
+    /// @param modelPath Path to the ONNX model
+    /// @param classNames Class names used when exporting the model
+    /// @param useGPU Whether to use CUDA GPU
+    /// @param agnosticNms Use class-agnostic NMS (default true)
+    /// @return Unique pointer to YOLOEDetector
+    inline std::unique_ptr<YOLOEDetector> create_yoloe_detector(
+        std::string const& modelPath,
+        std::vector<std::string> const& classNames,
+        bool useGPU = false,
+        bool agnosticNms = true)
+    {
+        return std::make_unique<YOLOEDetector>(modelPath, classNames, useGPU, agnosticNms);
+    }
+
+    /// @brief Create a YOLOE open-vocabulary detector from a labels file.
+    /// @param modelPath Path to the ONNX model
+    /// @param labelsPath One name per line (prompt-free: count must match the ONNX)
+    /// @param useGPU Whether to use CUDA GPU
+    /// @param agnosticNms Use class-agnostic NMS (default true)
+    /// @return Unique pointer to YOLOEDetector
+    inline std::unique_ptr<YOLOEDetector> create_yoloe_detector(
+        std::string const& modelPath,
+        std::string const& labelsPath,
+        bool useGPU = false,
+        bool agnosticNms = true)
+    {
+        return std::make_unique<YOLOEDetector>(modelPath, labelsPath, useGPU, agnosticNms);
+    }
+
+    /// @brief Create a YOLOE open-vocabulary segmentation detector from inline class names.
+    /// @param modelPath Path to the ONNX model
+    /// @param classNames Class names used when exporting the model
+    /// @param useGPU Whether to use CUDA GPU
+    /// @param agnosticNms Use class-agnostic NMS (default true)
+    /// @return Unique pointer to YOLOESegDetector
+    inline std::unique_ptr<YOLOESegDetector> create_yoloe_seg_detector(
+        std::string const& modelPath,
+        std::vector<std::string> const& classNames,
+        bool useGPU = false,
+        bool agnosticNms = true)
+    {
+        return std::make_unique<YOLOESegDetector>(modelPath, classNames, useGPU, agnosticNms);
+    }
+
+    /// @brief Create a YOLOE open-vocabulary segmentation detector from a labels file.
+    /// @param modelPath Path to the ONNX model
+    /// @param labelsPath One name per line (prompt-free: count must match the ONNX)
+    /// @param useGPU Whether to use CUDA GPU
+    /// @param agnosticNms Use class-agnostic NMS (default true)
+    /// @return Unique pointer to YOLOESegDetector
+    inline std::unique_ptr<YOLOESegDetector> create_yoloe_seg_detector(
+        std::string const& modelPath,
+        std::string const& labelsPath,
+        bool useGPU = false,
+        bool agnosticNms = true)
+    {
+        return std::make_unique<YOLOESegDetector>(modelPath, labelsPath, useGPU, agnosticNms);
+    }
+
+    /// @brief Create a YOLOE open-vocabulary detector from a model held in memory.
+    /// @param modelData Pointer to the serialized ONNX model bytes
+    /// @param modelSize Size of the buffer in bytes
+    /// @param classNames Class names used when exporting the model
+    /// @param useGPU Whether to use CUDA GPU
+    /// @param agnosticNms Use class-agnostic NMS (default true)
+    /// @return Unique pointer to YOLOEDetector
+    inline std::unique_ptr<YOLOEDetector> create_yoloe_detector_from_memory(
+        void const* modelData,
+        size_t modelSize,
+        std::vector<std::string> const& classNames,
+        bool useGPU = false,
+        bool agnosticNms = true)
+    {
+        return std::make_unique<YOLOEDetector>(modelData, modelSize, classNames, useGPU, agnosticNms);
+    }
+
+    /// @brief Create a YOLOE open-vocabulary segmentation detector from a model held in memory.
+    /// @param modelData Pointer to the serialized ONNX model bytes
+    /// @param modelSize Size of the buffer in bytes
+    /// @param classNames Class names used when exporting the model
+    /// @param useGPU Whether to use CUDA GPU
+    /// @param agnosticNms Use class-agnostic NMS (default true)
+    /// @return Unique pointer to YOLOESegDetector
+    inline std::unique_ptr<YOLOESegDetector> create_yoloe_seg_detector_from_memory(
+        void const* modelData,
+        size_t modelSize,
+        std::vector<std::string> const& classNames,
+        bool useGPU = false,
+        bool agnosticNms = true)
+    {
+        return std::make_unique<YOLOESegDetector>(modelData, modelSize, classNames, useGPU, agnosticNms);
+    }
+
+} // namespace yolos::yoloe

@@ -18,7 +18,7 @@
 import std;
 
 import mcpplibs.mwrap.opencv;
-import yolos.tasks.detection;
+import yolos;
 
 using namespace yolos::det;
 
@@ -26,11 +26,11 @@ namespace fs = std::filesystem;
 
 namespace {
 
-    std::vector<std::string> collectImages(const std::string& path)
+    std::vector<std::string> collectImages(std::string const& path)
     {
         std::vector<std::string> files;
         if (fs::is_directory(path)) {
-            for (const auto& entry : fs::directory_iterator(path)) {
+            for (auto const& entry : fs::directory_iterator(path)) {
                 if (!entry.is_regular_file()) {
                     continue;
                 }
@@ -65,20 +65,20 @@ int main(int argc, char* argv[])
         labelsPath = argv[3];
     }
 
-    const std::vector<std::string> imageFiles = collectImages(imagePath);
+    std::vector<std::string> const imageFiles = collectImages(imagePath);
     if (imageFiles.empty()) {
         std::cerr << "No image files found at: " << imagePath << '\n';
         return 1;
     }
 
-    const bool isGPU = false; // CPU mode for the first milestone.
+    bool const isGPU = false; // CPU mode for the first milestone.
 
     try {
         YOLODetector detector(modelPath, labelsPath, isGPU);
 
         fs::create_directories("results");
 
-        for (const auto& imgPath : imageFiles) {
+        for (auto const& imgPath : imageFiles) {
             std::cout << "\nProcessing: " << imgPath << '\n';
 
             cv::Mat image = cv::imread(imgPath);
@@ -87,24 +87,24 @@ int main(int argc, char* argv[])
                 continue;
             }
 
-            const auto start = std::chrono::high_resolution_clock::now();
-            const std::vector<Detection> results = detector.detect(image);
-            const auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(
+            auto const start = std::chrono::high_resolution_clock::now();
+            std::vector<Detection> const results = detector.Detect(image);
+            auto const duration = std::chrono::duration_cast<std::chrono::milliseconds>(
                 std::chrono::high_resolution_clock::now() - start);
 
             std::cout << "Detection completed in: " << duration.count() << " ms\n";
             std::cout << "Number of detections found: " << results.size() << '\n';
             for (size_t i = 0; i < results.size(); ++i) {
-                std::cout << "Detection " << i << ": Class=" << results[i].classId
+                std::cout << "Detection " << i << ": Class=" << results[i].class_id
                           << ", Confidence=" << results[i].conf
                           << ", Box=(" << results[i].box.x << ',' << results[i].box.y << ','
                           << results[i].box.width << ',' << results[i].box.height << ")\n";
             }
 
-            detector.drawDetections(image, results);
+            detector.DrawDetections(image, results);
 
-            const fs::path source(imgPath);
-            const fs::path output =
+            fs::path const source(imgPath);
+            fs::path const output =
                 fs::path("results") / (source.stem().string() + "_detected" + source.extension().string());
             if (!cv::imwrite(output.string(), image)) {
                 std::cerr << "Error: could not write " << output.string() << '\n';
@@ -112,7 +112,7 @@ int main(int argc, char* argv[])
             }
             std::cout << "Annotated image saved: " << output.string() << '\n';
         }
-    } catch (const std::exception& error) {
+    } catch (std::exception const& error) {
         std::cerr << "Inference failed: " << error.what() << '\n';
         return 1;
     }

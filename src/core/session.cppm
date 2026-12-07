@@ -34,17 +34,17 @@ export namespace yolos {
         /// @param modelPath Path to the ONNX model file
         /// @param useGPU Whether to use GPU (CUDA) for inference
         /// @param numThreads Number of intra-op threads (0 = auto)
-        OrtSessionBase(const std::string& modelPath, bool useGPU = false, int numThreads = 0)
-            : env_(ORT_LOGGING_LEVEL_WARNING, "YOLOS")
+        OrtSessionBase(std::string const& modelPath, bool useGPU = false, int numThreads = 0)
+            : m_env(ORT_LOGGING_LEVEL_WARNING, "YOLOS")
         {
 
             configureSessionOptions(useGPU, numThreads);
 
 #ifdef _WIN32
             std::wstring wModelPath(modelPath.begin(), modelPath.end());
-            session_ = Ort::Session(env_, wModelPath.c_str(), sessionOptions_);
+            m_session = Ort::Session(m_env, wModelPath.c_str(), m_session_options);
 #else
-            session_ = Ort::Session(env_, modelPath.c_str(), sessionOptions_);
+            m_session = Ort::Session(m_env, modelPath.c_str(), m_session_options);
 #endif
 
             introspectSession(modelPath);
@@ -58,8 +58,12 @@ export namespace yolos {
         /// @note ONNX Runtime copies the buffer while creating the session, so the
         ///       caller may free @p modelData as soon as the constructor returns.
         ///       Useful for encrypted stores, network streams and embedded resources.
-        OrtSessionBase(const void* modelData, size_t modelSize, bool useGPU = false, int numThreads = 0)
-            : env_(ORT_LOGGING_LEVEL_WARNING, "YOLOS")
+        OrtSessionBase(
+            void const* modelData,
+            size_t modelSize,
+            bool useGPU = false,
+            int numThreads = 0)
+            : m_env(ORT_LOGGING_LEVEL_WARNING, "YOLOS")
         {
 
             if (modelData == nullptr || modelSize == 0) {
@@ -68,7 +72,7 @@ export namespace yolos {
 
             configureSessionOptions(useGPU, numThreads);
 
-            session_ = Ort::Session(env_, modelData, modelSize, sessionOptions_);
+            m_session = Ort::Session(m_env, modelData, modelSize, m_session_options);
 
             introspectSession("<memory buffer, " + std::to_string(modelSize) + " bytes>");
         }
@@ -76,99 +80,99 @@ export namespace yolos {
         virtual ~OrtSessionBase() = default;
 
         // Prevent copying
-        OrtSessionBase(const OrtSessionBase&) = delete;
-        OrtSessionBase& operator=(const OrtSessionBase&) = delete;
+        OrtSessionBase(OrtSessionBase const&) = delete;
+        OrtSessionBase& operator=(OrtSessionBase const&) = delete;
 
         // Allow moving
         OrtSessionBase(OrtSessionBase&&) = default;
         OrtSessionBase& operator=(OrtSessionBase&&) = default;
 
         /// @brief Get the input image shape expected by the model
-        [[nodiscard]] cv::Size getInputShape() const noexcept { return inputShape_; }
+        [[nodiscard]] cv::Size GetInputShape() const noexcept { return m_input_shape; }
 
         /// @brief Check if input shape is dynamic
-        [[nodiscard]] bool isDynamicInputShape() const noexcept { return isDynamicInputShape_; }
+        [[nodiscard]] bool IsDynamicInputShape() const noexcept { return m_is_dynamic_input_shape; }
 
         /// @brief Check if batch size is dynamic
-        [[nodiscard]] bool isDynamicBatchSize() const noexcept { return isDynamicBatchSize_; }
+        [[nodiscard]] bool IsDynamicBatchSize() const noexcept { return m_is_dynamic_batch_size; }
 
         /// @brief Fixed batch size baked into the model, or -1 when the batch dim is dynamic
-        [[nodiscard]] int getModelBatchSize() const noexcept { return modelBatchSize_; }
+        [[nodiscard]] int GetModelBatchSize() const noexcept { return m_model_batch_size; }
 
         /// @brief Whether a single ONNX call can process exactly @p count images
         /// Dynamic-batch models accept any count; fixed-batch models only their own.
-        [[nodiscard]] bool supportsBatchSize(size_t count) const noexcept
+        [[nodiscard]] bool SupportsBatchSize(size_t count) const noexcept
         {
             if (count == 0) {
                 return false;
             }
-            if (isDynamicBatchSize_) {
+            if (m_is_dynamic_batch_size) {
                 return true;
             }
-            return modelBatchSize_ == static_cast<int>(count);
+            return m_model_batch_size == static_cast<int>(count);
         }
 
         /// @brief Get the device being used for inference
-        [[nodiscard]] const std::string& getDevice() const noexcept { return device_; }
+        [[nodiscard]] std::string const& GetDevice() const noexcept { return m_device; }
 
         /// @brief Get the number of input nodes
-        [[nodiscard]] size_t getNumInputNodes() const noexcept { return numInputNodes_; }
+        [[nodiscard]] size_t GetNumInputNodes() const noexcept { return m_num_input_nodes; }
 
         /// @brief Get the number of output nodes
-        [[nodiscard]] size_t getNumOutputNodes() const noexcept { return numOutputNodes_; }
+        [[nodiscard]] size_t GetNumOutputNodes() const noexcept { return m_num_output_nodes; }
 
         /// @brief Class names from ONNX custom metadata `names` (Ultralytics), if present.
-        [[nodiscard]] const std::vector<std::string>& getExportedClassNamesFromMetadata() const noexcept
+        [[nodiscard]] std::vector<std::string> const& GetExportedClassNamesFromMetadata() const noexcept
         {
-            return exportedClassNamesFromMetadata_;
+            return m_exported_class_names_from_metadata;
         }
 
     protected:
-        Ort::Env env_{ nullptr };
-        Ort::SessionOptions sessionOptions_{ nullptr };
-        Ort::Session session_{ nullptr };
+        Ort::Env m_env{ nullptr };
+        Ort::SessionOptions m_session_options{ nullptr };
+        Ort::Session m_session{ nullptr };
 
         // Input/output node names
-        std::vector<Ort::AllocatedStringPtr> inputNameAllocs_;
-        std::vector<const char*> inputNames_;
-        std::vector<Ort::AllocatedStringPtr> outputNameAllocs_;
-        std::vector<const char*> outputNames_;
+        std::vector<Ort::AllocatedStringPtr> m_input_name_allocs;
+        std::vector<char const*> m_input_names;
+        std::vector<Ort::AllocatedStringPtr> m_output_name_allocs;
+        std::vector<char const*> m_output_names;
 
-        size_t numInputNodes_{ 0 };
-        size_t numOutputNodes_{ 0 };
+        size_t m_num_input_nodes{ 0 };
+        size_t m_num_output_nodes{ 0 };
 
-        int inputChannels_{ 3 };
-        cv::Size inputShape_;
-        bool isDynamicInputShape_{ false };
-        bool isDynamicBatchSize_{ false };
-        int modelBatchSize_{ 1 };
-        std::string device_{ "cpu" };
+        int m_input_channels{ 3 };
+        cv::Size m_input_shape;
+        bool m_is_dynamic_input_shape{ false };
+        bool m_is_dynamic_batch_size{ false };
+        int m_model_batch_size{ 1 };
+        std::string m_device{ "cpu" };
 
         /// Ultralytics-exported `names` dict parsed from ONNX metadata (empty if missing).
-        std::vector<std::string> exportedClassNamesFromMetadata_;
+        std::vector<std::string> m_exported_class_names_from_metadata;
 
         /// @brief Run inference with the given input tensor
         /// @param inputTensor Input tensor
         /// @return Vector of output tensors
         std::vector<Ort::Value> runInference(Ort::Value& inputTensor)
         {
-            return session_.Run(
+            return m_session.Run(
                 Ort::RunOptions{ nullptr },
-                inputNames_.data(),
+                m_input_names.data(),
                 &inputTensor,
-                numInputNodes_,
-                outputNames_.data(),
-                numOutputNodes_);
+                m_num_input_nodes,
+                m_output_names.data(),
+                m_num_output_nodes);
         }
 
         /// @brief Create an input tensor from a blob
         /// @param blob Pointer to the input data
         /// @param inputTensorShape Shape of the input tensor
         /// @return ONNX Runtime input tensor
-        Ort::Value createInputTensor(float* blob, const std::vector<int64_t>& inputTensorShape)
+        Ort::Value createInputTensor(float* blob, std::vector<int64_t> const& inputTensorShape)
         {
             static Ort::MemoryInfo memoryInfo = Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
-            size_t inputTensorSize = utils::vectorProduct(inputTensorShape);
+            size_t inputTensorSize = utils::vector_product(inputTensorShape);
 
             return Ort::Value::CreateTensor<float>(
                 memoryInfo,
@@ -186,14 +190,17 @@ export namespace yolos {
         /// @note Batching forces one common letterbox target (the model input shape),
         ///       so dynamic-input-shape models do not get per-image stride alignment
         ///       here the way the single-image paths do.
-        std::vector<Ort::Value> runBatchInference(const std::vector<cv::Mat>& images, std::vector<float>& blob, cv::Size& letterboxSize)
+        std::vector<Ort::Value> runBatchInference(
+            std::vector<cv::Mat> const& images,
+            std::vector<float>& blob,
+            cv::Size& letterboxSize)
         {
-            letterboxSize = inputShape_;
-            preprocessing::letterBoxToBatchBlob(images, blob, inputChannels_, letterboxSize);
+            letterboxSize = m_input_shape;
+            preprocessing::letter_box_to_batch_blob(images, blob, m_input_channels, letterboxSize);
 
-            const std::vector<int64_t> inputTensorShape = {
+            std::vector<int64_t> const inputTensorShape = {
                 static_cast<int64_t>(images.size()),
-                static_cast<int64_t>(inputChannels_),
+                static_cast<int64_t>(m_input_channels),
                 letterboxSize.height,
                 letterboxSize.width
             };
@@ -206,8 +213,8 @@ export namespace yolos {
         /// The batch-slicing helper below only understands float tensors.
         [[nodiscard]] bool allOutputsAreFloat() const
         {
-            for (size_t i = 0; i < numOutputNodes_; ++i) {
-                Ort::TypeInfo info = session_.GetOutputTypeInfo(i);
+            for (size_t i = 0; i < m_num_output_nodes; ++i) {
+                Ort::TypeInfo info = m_session.GetOutputTypeInfo(i);
                 if (info.GetONNXType() != ONNX_TYPE_TENSOR ||
                     info.GetTensorTypeAndShapeInfo().GetElementType() !=
                         ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT) {
@@ -225,7 +232,10 @@ export namespace yolos {
         /// @note The returned views borrow @p batchOutputs' memory, so they must not
         ///       outlive it. Slicing lets the existing single-image postprocessing
         ///       (including subclass overrides) run unchanged on each batch element.
-        static std::vector<Ort::Value> sliceOutputBatch(std::vector<Ort::Value>& batchOutputs, int64_t batchIndex, int64_t batchSize)
+        static std::vector<Ort::Value> sliceOutputBatch(
+            std::vector<Ort::Value>& batchOutputs,
+            int64_t batchIndex,
+            int64_t batchSize)
         {
             static Ort::MemoryInfo memoryInfo = Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
 
@@ -239,13 +249,13 @@ export namespace yolos {
                 // Outputs whose leading dimension is not the batch cannot be sliced;
                 // share them whole so postprocessing still sees the full tensor.
                 if (shape.empty() || shape[0] != batchSize) {
-                    views.push_back(Ort::Value::CreateTensor<float>(memoryInfo, data, utils::vectorProduct(shape), shape.data(), shape.size()));
+                    views.push_back(Ort::Value::CreateTensor<float>(memoryInfo, data, utils::vector_product(shape), shape.data(), shape.size()));
                     continue;
                 }
 
                 std::vector<int64_t> sliceShape = shape;
                 sliceShape[0] = 1;
-                const size_t sliceElems = utils::vectorProduct(sliceShape);
+                size_t const sliceElems = utils::vector_product(sliceShape);
 
                 views.push_back(Ort::Value::CreateTensor<float>(memoryInfo, data + static_cast<size_t>(batchIndex) * sliceElems, sliceElems, sliceShape.data(), sliceShape.size()));
             }
@@ -256,12 +266,12 @@ export namespace yolos {
     private:
         void configureSessionOptions(bool useGPU, int numThreads)
         {
-            sessionOptions_ = Ort::SessionOptions();
+            m_session_options = Ort::SessionOptions();
 
             // Set thread count
             int threads = (numThreads > 0) ? numThreads : std::min(6, static_cast<int>(std::thread::hardware_concurrency()));
-            sessionOptions_.SetIntraOpNumThreads(threads);
-            sessionOptions_.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_ALL);
+            m_session_options.SetIntraOpNumThreads(threads);
+            m_session_options.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_ALL);
 
             // Configure execution provider
             std::vector<std::string> availableProviders = Ort::GetAvailableProviders();
@@ -269,71 +279,71 @@ export namespace yolos {
 
             if (useGPU && cudaIt != availableProviders.end()) {
                 OrtCUDAProviderOptions cudaOptions{};
-                sessionOptions_.AppendExecutionProvider_CUDA(cudaOptions);
-                device_ = "gpu";
+                m_session_options.AppendExecutionProvider_CUDA(cudaOptions);
+                m_device = "gpu";
                 std::cout << "[INFO] Inference device: GPU (CUDA)" << std::endl;
             } else {
                 if (useGPU) {
                     std::cout << "[WARNING] GPU requested but CUDA not available. Falling back to CPU." << std::endl;
                 }
-                device_ = "cpu";
+                m_device = "cpu";
                 std::cout << "[INFO] Inference device: CPU" << std::endl;
             }
         }
 
         /// @brief Read node names, shapes and metadata from an already-created session
         /// @param modelLabel Human-readable model identifier used only for logging
-        void introspectSession(const std::string& modelLabel)
+        void introspectSession(std::string const& modelLabel)
         {
             // Get node counts
-            numInputNodes_ = session_.GetInputCount();
-            numOutputNodes_ = session_.GetOutputCount();
+            m_num_input_nodes = m_session.GetInputCount();
+            m_num_output_nodes = m_session.GetOutputCount();
 
             Ort::AllocatorWithDefaultOptions allocator;
 
             // Get input node names
-            for (size_t i = 0; i < numInputNodes_; ++i) {
-                auto inputName = session_.GetInputNameAllocated(i, allocator);
-                inputNameAllocs_.push_back(std::move(inputName));
-                inputNames_.push_back(inputNameAllocs_.back().get());
+            for (size_t i = 0; i < m_num_input_nodes; ++i) {
+                auto inputName = m_session.GetInputNameAllocated(i, allocator);
+                m_input_name_allocs.push_back(std::move(inputName));
+                m_input_names.push_back(m_input_name_allocs.back().get());
             }
 
             // Get output node names
-            for (size_t i = 0; i < numOutputNodes_; ++i) {
-                auto outputName = session_.GetOutputNameAllocated(i, allocator);
-                outputNameAllocs_.push_back(std::move(outputName));
-                outputNames_.push_back(outputNameAllocs_.back().get());
+            for (size_t i = 0; i < m_num_output_nodes; ++i) {
+                auto outputName = m_session.GetOutputNameAllocated(i, allocator);
+                m_output_name_allocs.push_back(std::move(outputName));
+                m_output_names.push_back(m_output_name_allocs.back().get());
             }
 
             // Get input shape
-            Ort::TypeInfo inputTypeInfo = session_.GetInputTypeInfo(0);
+            Ort::TypeInfo inputTypeInfo = m_session.GetInputTypeInfo(0);
             std::vector<int64_t> inputTensorShape = inputTypeInfo.GetTensorTypeAndShapeInfo().GetShape();
 
             if (inputTensorShape.size() >= 4) {
-                isDynamicBatchSize_ = (inputTensorShape[0] <= 0);
-                modelBatchSize_ = isDynamicBatchSize_ ? -1 : static_cast<int>(inputTensorShape[0]);
-                isDynamicInputShape_ = (inputTensorShape[2] == -1 || inputTensorShape[3] == -1);
+                m_is_dynamic_batch_size = (inputTensorShape[0] <= 0);
+                m_model_batch_size = m_is_dynamic_batch_size ? -1 : static_cast<int>(inputTensorShape[0]);
+                m_is_dynamic_input_shape = (inputTensorShape[2] == -1 || inputTensorShape[3] == -1);
 
-                inputChannels_ = (inputTensorShape[1] == -1) ? 3 : static_cast<int>(inputTensorShape[1]);
+                m_input_channels = (inputTensorShape[1] == -1) ? 3 : static_cast<int>(inputTensorShape[1]);
                 int height = (inputTensorShape[2] == -1) ? 640 : static_cast<int>(inputTensorShape[2]);
                 int width = (inputTensorShape[3] == -1) ? 640 : static_cast<int>(inputTensorShape[3]);
-                inputShape_ = cv::Size(width, height);
+                m_input_shape = cv::Size(width, height);
             } else {
                 throw std::runtime_error("Invalid input tensor shape. Expected 4D tensor [N, C, H, W].");
             }
 
             std::cout << "[INFO] Model loaded: " << modelLabel << std::endl;
-            std::cout << "[INFO] Input shape: " << inputShape_.width << "x" << inputShape_.height
-                      << (isDynamicInputShape_ ? " (dynamic)" : "") << std::endl;
+            std::cout << "[INFO] Input shape: " << m_input_shape.width << "x" << m_input_shape.height
+                      << (m_is_dynamic_input_shape ? " (dynamic)" : "") << std::endl;
             std::cout << "[INFO] Batch size: "
-                      << (isDynamicBatchSize_ ? std::string("dynamic") : std::to_string(modelBatchSize_))
+                      << (m_is_dynamic_batch_size ? std::string("dynamic") : std::to_string(m_model_batch_size))
                       << std::endl;
-            std::cout << "[INFO] Inputs: " << numInputNodes_ << ", Outputs: " << numOutputNodes_ << std::endl;
+            std::cout << "[INFO] Inputs: " << m_num_input_nodes << ", Outputs: " << m_num_output_nodes << std::endl;
 
             try {
-                exportedClassNamesFromMetadata_ = onnxmeta::tryGetExportedClassNames(session_);
+                m_exported_class_names_from_metadata = onnxmeta::try_get_exported_class_names(m_session);
             } catch (...) {
-                exportedClassNamesFromMetadata_.clear();
+                m_exported_class_names_from_metadata.clear();
             }
         }
     };
