@@ -18,17 +18,12 @@ import std;
 export namespace yolos::utils {
 
     /// @brief Trim leading/trailing ASCII whitespace (for optional label paths)
-    inline std::string trim_string(std::string const& s)
+    inline std::string trim_string(std::string_view text)
     {
-        size_t a = 0;
-        while (a < s.size() && std::isspace(static_cast<unsigned char>(s[a]))) {
-            ++a;
-        }
-        size_t b = s.size();
-        while (b > a && std::isspace(static_cast<unsigned char>(s[b - 1]))) {
-            --b;
-        }
-        return s.substr(a, b - a);
+        auto const is_space = [](unsigned char c) { return std::isspace(c) != 0; };
+        auto const first = std::ranges::find_if_not(text, is_space);
+        auto const last = std::ranges::find_if_not(text | std::views::reverse, is_space).base();
+        return (first < last) ? std::string(first, last) : std::string{};
     }
 
     // ============================================================================
@@ -42,31 +37,23 @@ export namespace yolos::utils {
     /// @param high Upper bound
     /// @return Clamped value
     template <typename T>
-    inline typename std::enable_if<std::is_arithmetic<T>::value, T>::type
-    clamp(T const& value, T const& low, T const& high)
+    requires std::is_arithmetic_v<T>
+    constexpr T clamp(T value, T low, T high)
     {
-        // Ensure range is valid; swap if necessary
-        T validLow = low < high ? low : high;
-        T validHigh = low < high ? high : low;
-
-        if (value < validLow) {
-            return validLow;
-        }
-        if (value > validHigh) {
-            return validHigh;
-        }
-        return value;
+        T const validLow = std::min(low, high);
+        T const validHigh = std::max(low, high);
+        return std::clamp(value, validLow, validHigh);
     }
 
     /// @brief Compute the product of elements in a vector
     /// @param shape Vector of dimensions
     /// @return Product of all elements
-    inline size_t vector_product(std::vector<int64_t> const& shape)
+    inline size_t vector_product(std::span<int64_t const> shape)
     {
         if (shape.empty()) {
             return 0;
         }
-        return std::accumulate(shape.begin(), shape.end(), 1ULL, std::multiplies<size_t>());
+        return std::accumulate(shape.begin(), shape.end(), size_t{ 1 }, std::multiplies<>{});
     }
 
     // ============================================================================
