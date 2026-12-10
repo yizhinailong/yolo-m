@@ -4,8 +4,6 @@ import mcpplibs.cmdline;
 import mcpplibs.mwrap.opencv;
 import yolo;
 
-using namespace yolo::det;
-
 namespace {
 
     constexpr std::string_view DEFAULT_MODEL_PATH = "models/yolo11n.onnx";
@@ -65,7 +63,7 @@ namespace {
         }
 
         try {
-            YOLODetector detector{ std::string{ model_path }, std::string{ labels_path } };
+            yolo::det::YOLODetector detector{ std::string{ model_path }, std::string{ labels_path } };
             std::println("Inference device: {}", detector.GetDevice());
             cv::Size const input_shape = detector.GetInputShape();
             std::println(
@@ -85,7 +83,7 @@ namespace {
                 }
 
                 auto const start = std::chrono::high_resolution_clock::now();
-                std::vector<Detection> const results = detector.Detect(image);
+                std::vector<yolo::det::Detection> const results = detector.Detect(image);
                 auto const duration = std::chrono::duration_cast<std::chrono::milliseconds>(
                     std::chrono::high_resolution_clock::now() - start);
 
@@ -125,26 +123,19 @@ namespace {
 
 int main(int argc, char* argv[])
 {
-    using namespace mcpplibs::cmdline;
-
-    App app("image_inference");
+    mcpplibs::cmdline::App app("image_inference");
     (void)app.version("0.1.0")
         .description("Run YOLO object detection on an image or a directory of images")
-        .help_options({ .layout = HelpLayout::compact })
+        .help_options({ .layout = mcpplibs::cmdline::HelpLayout::compact })
         .help_epilogue(HELP_EPILOGUE)
-        .arg(Arg("model").default_value(DEFAULT_MODEL_PATH).value_hint(ValueHint::file).help("ONNX model file"))
-        .arg(Arg("input").default_value(DEFAULT_INPUT_PATH).value_hint(ValueHint::file).help("Image file or directory"))
-        .arg(Arg("labels").default_value(DEFAULT_LABELS_PATH).value_hint(ValueHint::file).help("Class names file"))
-        .option(Option("output")
-                    .short_name('o')
-                    .takes_value()
-                    .value_name("DIR")
-                    .value_hint(ValueHint::directory)
-                    .help("Directory for annotated images (default: results)"))
+        .arg(mcpplibs::cmdline::Arg("model").default_value(DEFAULT_MODEL_PATH).value_hint(mcpplibs::cmdline::ValueHint::file).help("ONNX model file"))
+        .arg(mcpplibs::cmdline::Arg("input").default_value(DEFAULT_INPUT_PATH).value_hint(mcpplibs::cmdline::ValueHint::file).help("Image file or directory"))
+        .arg(mcpplibs::cmdline::Arg("labels").default_value(DEFAULT_LABELS_PATH).value_hint(mcpplibs::cmdline::ValueHint::file).help("Class names file"))
+        .option(mcpplibs::cmdline::Option("output").short_name('o').takes_value().value_name("DIR").value_hint(mcpplibs::cmdline::ValueHint::directory).help("Directory for annotated images (default: results)"))
         .example("image_inference")
         .example("image_inference models/yolo11n.onnx data/")
         .example("image_inference --output out models/yolo11n.onnx data/dog.jpg")
-        .action([](ParsedArgs const& args) -> int {
+        .action([](mcpplibs::cmdline::ParsedArgs const& args) -> int {
             return run_inference(
                 args.positional_or(0, DEFAULT_MODEL_PATH),
                 args.positional_or(1, DEFAULT_INPUT_PATH),
