@@ -4,9 +4,14 @@ version     = "0.1.0"
 description = "YOLOs-CPP adapted to the mcpp module toolchain"
 license     = "Apache-2.0"
 
-[dev-dependencies]
-mcpplibs.mtest = "0.11.3"
+[targets.yolo-m]
+kind = "lib"
+
+[targets.image_inference]
+kind = "bin"
+main = "src/image_inference.cpp"
 
 [dependencies]
+mcpplibs.cmdline = "0.4.1"
 mcpplibs.mwrap.opencv = { version = "5.0.0.1", features = ["imgproc", "imgcodecs-jpeg", "imgcodecs-png"] }
 mcpplibs.mwrap.onnxruntime = "1.25.1.1"
