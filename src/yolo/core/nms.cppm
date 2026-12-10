@@ -28,7 +28,7 @@ export namespace yolo::nms {
     /// @param scoreThreshold Minimum score to consider
     /// @param nmsThreshold IoU threshold for suppression
     /// @param[out] indices Output indices of boxes that survived NMS
-    inline void nms_boxes(
+    void nms_boxes(
         std::vector<BoundingBox> const& boxes,
         std::vector<float> const& scores,
         float scoreThreshold,
@@ -122,7 +122,7 @@ export namespace yolo::nms {
     /// @param scoreThreshold Minimum score to consider
     /// @param nmsThreshold IoU threshold for suppression
     /// @param[out] indices Output indices of boxes that survived NMS
-    inline void nms_boxes_f(
+    void nms_boxes_f(
         std::vector<cv::Rect2f> const& boxes,
         std::vector<float> const& scores,
         float scoreThreshold,
@@ -207,7 +207,7 @@ export namespace yolo::nms {
     }
 
     /// @brief Perform class-aware NMS on float-precision boxes
-    inline void nms_boxes_f_batched(
+    void nms_boxes_f_batched(
         std::vector<cv::Rect2f> const& boxes,
         std::vector<float> const& scores,
         std::vector<int> const& classIds,
@@ -236,7 +236,7 @@ export namespace yolo::nms {
     /// @param box1 First oriented bounding box
     /// @param box2 Second oriented bounding box
     /// @return IoU value between 0 and 1
-    inline float compute_rotated_iou(
+    float compute_rotated_iou(
         OrientedBoundingBox const& box1,
         OrientedBoundingBox const& box2)
     {
@@ -281,7 +281,7 @@ export namespace yolo::nms {
     /// @param nmsThreshold IoU threshold for suppression
     /// @param maxDet Maximum number of detections to keep
     /// @return Indices of boxes that survived NMS
-    inline std::vector<int> nms_rotated(
+    std::vector<int> nms_rotated(
         std::vector<OrientedBoundingBox> const& boxes,
         std::vector<float> const& scores,
         float nmsThreshold = 0.45f,
@@ -343,7 +343,7 @@ export namespace yolo::nms {
     /// @param scoreThreshold Minimum score to consider
     /// @param nmsThreshold IoU threshold for suppression
     /// @param[out] indices Output indices of boxes that survived NMS
-    inline void nms_boxes_batched(
+    void nms_boxes_batched(
         std::vector<BoundingBox> const& boxes,
         std::vector<float> const& scores,
         std::vector<int> const& classIds,
@@ -371,7 +371,7 @@ export namespace yolo::nms {
     /// @param nmsThreshold IoU threshold for suppression
     /// @param maxDet Maximum number of detections to keep
     /// @return Indices of boxes that survived NMS
-    inline std::vector<int> nms_rotated_batched(
+    std::vector<int> nms_rotated_batched(
         std::vector<OrientedBoundingBox> const& boxes,
         std::vector<float> const& scores,
         std::vector<int> const& classIds,

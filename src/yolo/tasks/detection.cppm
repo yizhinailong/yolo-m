@@ -699,7 +699,7 @@ export namespace yolo::det {
     /// @param version YOLO version (Auto for runtime detection)
     /// @param useGPU Whether to use GPU
     /// @return Unique pointer to detector
-    inline std::unique_ptr<YOLODetector> create_detector(
+    std::unique_ptr<YOLODetector> create_detector(
         std::string const& modelPath,
         std::string const& labelsPath,
         YOLOVersion version = YOLOVersion::Auto,
@@ -730,7 +730,7 @@ export namespace yolo::det {
     /// @param version YOLO version (Auto for runtime detection)
     /// @param useGPU Whether to use GPU
     /// @return Unique pointer to detector
-    inline std::unique_ptr<YOLODetector> create_detector_from_memory(
+    std::unique_ptr<YOLODetector> create_detector_from_memory(
         void const* modelData,
         size_t modelSize,
         std::vector<std::string> const& classNames,

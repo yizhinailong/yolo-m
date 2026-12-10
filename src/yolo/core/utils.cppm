@@ -12,7 +12,6 @@ export import yolo.core.status;
 // YOLO Core Utilities
 // ============================================================================
 // Common utility functions used across all YOLO tasks.
-// All functions are marked inline to prevent ODR violations.
 //
 // Author: YOLOs-CPP Team, https://github.com/Geekgineer/YOLOs-CPP
 // ============================================================================
@@ -20,7 +19,7 @@ export import yolo.core.status;
 export namespace yolo::utils {
 
     /// @brief Trim leading/trailing ASCII whitespace (for optional label paths)
-    inline std::string trim_string(std::string_view text)
+    std::string trim_string(std::string_view text)
     {
         auto const is_space = [](unsigned char c) { return std::isspace(c) != 0; };
         auto const first = std::ranges::find_if_not(text, is_space);
@@ -50,7 +49,7 @@ export namespace yolo::utils {
     /// @brief Compute the product of elements in a vector
     /// @param shape Vector of dimensions
     /// @return Product of all elements
-    inline size_t vector_product(std::span<int64_t const> shape)
+    size_t vector_product(std::span<int64_t const> shape)
     {
         if (shape.empty()) {
             return 0;
@@ -65,7 +64,7 @@ export namespace yolo::utils {
     /// @brief Load class names from a file (one class name per line)
     /// @param path Path to the class names file
     /// @return Class names, or an IO error when the file cannot be read
-    inline Result<std::vector<std::string>> get_class_names(std::string const& path)
+    Result<std::vector<std::string>> get_class_names(std::string const& path)
     {
         std::vector<std::string> classNames;
         std::string const p = trim_string(path);
@@ -102,7 +101,7 @@ export namespace yolo::utils {
     /// @note Convenience helper for the in-memory model-loading constructors. Real
     ///       callers typically get their bytes from an encrypted store, a network
     ///       stream or an embedded resource instead.
-    inline Result<std::vector<uint8_t>> read_file_bytes(std::string const& path)
+    Result<std::vector<uint8_t>> read_file_bytes(std::string const& path)
     {
         std::ifstream file(path, std::ios::binary | std::ios::ate);
 
@@ -132,14 +131,14 @@ export namespace yolo::utils {
     /// @brief Apply sigmoid activation: 1 / (1 + exp(-x))
     /// @param x Input value
     /// @return Sigmoid of x
-    inline float sigmoid(float x)
+    float sigmoid(float x)
     {
         return 1.0f / (1.0f + std::exp(-x));
     }
 
     /// @brief Apply sigmoid activation to a vector in-place
     /// @param values Vector of values to transform
-    inline void sigmoid_inplace(std::vector<float>& values)
+    void sigmoid_inplace(std::vector<float>& values)
     {
         for (auto& v : values) {
             v = sigmoid(v);

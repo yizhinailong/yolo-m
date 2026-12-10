@@ -55,7 +55,7 @@ export namespace yolo::preprocessing {
     /// @param scaleFill Whether to scale to fill without keeping aspect ratio
     /// @param scaleUp Whether to allow scaling up of the image
     /// @param stride Stride size for padding alignment
-    inline void letter_box(
+    void letter_box(
         cv::Mat const& image,
         cv::Mat& outImage,
         cv::Size const& newShape,
@@ -122,7 +122,7 @@ export namespace yolo::preprocessing {
     /// @param stride Stride of the model
     /// @param paddingValue Padding value (default is 114)
     /// @param interpolation Interpolation method
-    inline void letter_box_centered(
+    void letter_box_centered(
         cv::Mat const& image,
         cv::Mat& outImage,
         cv::Size const& newShape = cv::Size(640, 640),
@@ -187,7 +187,7 @@ export namespace yolo::preprocessing {
     /// @param originalShape Original image size before letterboxing
     /// @param clip Whether to clip coordinates to image boundaries
     /// @return Scaled bounding box in original image coordinates
-    inline BoundingBox scale_coords(
+    BoundingBox scale_coords(
         cv::Size const& letterboxShape,
         BoundingBox const& coords,
         cv::Size const& originalShape,
@@ -221,7 +221,7 @@ export namespace yolo::preprocessing {
     /// @param originalShape Original image size
     /// @param clip Whether to clip coordinates to image boundaries
     /// @return Scaled keypoint in original image coordinates
-    inline KeyPoint scale_keypoint(
+    KeyPoint scale_keypoint(
         cv::Size const& letterboxShape,
         KeyPoint const& keypoint,
         cv::Size const& originalShape,
@@ -252,7 +252,7 @@ export namespace yolo::preprocessing {
     /// @param[out] scale Scale factor applied
     /// @param[out] padX Horizontal padding
     /// @param[out] padY Vertical padding
-    inline void get_letterbox_params(
+    void get_letterbox_params(
         cv::Size const& originalShape,
         cv::Size const& letterboxShape,
         float& scale,
@@ -277,7 +277,7 @@ export namespace yolo::preprocessing {
     /// @param padColor Padding color value (0-255, default 114)
     /// @note Only the requested slice is written, so this is safe to use for one
     ///       image of a batched N*C*H*W blob.
-    inline void letter_box_to_blob_ptr(
+    void letter_box_to_blob_ptr(
         cv::Mat const& image,
         float* dst,
         int targetChannels,
@@ -363,7 +363,7 @@ export namespace yolo::preprocessing {
     /// @param targetSize Target size for inference
     /// @param[out] actualSize Actual output size after letterboxing
     /// @param padColor Padding color value (0-255, default 114)
-    inline void letter_box_to_blob(
+    void letter_box_to_blob(
         cv::Mat const& image,
         std::vector<float>& blob,
         int targetChannels,
@@ -392,7 +392,7 @@ export namespace yolo::preprocessing {
     /// @note All images share one letterbox target, which is what a batched tensor
     ///       requires. Per-image scale/padding still differ and must be recovered
     ///       with get_scale_pad(images[i].size(), targetSize, ...) during postprocessing.
-    inline void letter_box_to_batch_blob(
+    void letter_box_to_batch_blob(
         std::vector<cv::Mat> const& images,
         std::vector<float>& blob,
         int targetChannels,
@@ -418,7 +418,7 @@ export namespace yolo::preprocessing {
     /// @param targetSize Target size for inference
     /// @param[out] actualSize Actual output size
     /// @param dynamicShape Whether to use dynamic shape
-    inline void letter_box_to_blob(
+    void letter_box_to_blob(
         cv::Mat const& image,
         InferenceBuffer& buffer,
         int targetChannels,
@@ -511,7 +511,7 @@ export namespace yolo::preprocessing {
     /// @param[out] scale Scale factor
     /// @param[out] padX X padding
     /// @param[out] padY Y padding
-    inline void get_scale_pad(
+    void get_scale_pad(
         cv::Size const& originalSize,
         cv::Size const& letterboxSize,
         float& scale,
@@ -543,7 +543,7 @@ export namespace yolo::preprocessing {
     /// @param scale Letterbox scale
     /// @param padX X padding
     /// @param padY Y padding
-    inline void descale_coords_batch(
+    void descale_coords_batch(
         float* coords,
         size_t count,
         float scale,
@@ -580,7 +580,7 @@ export namespace yolo::preprocessing {
         };
 
         /// @brief Round-half-up then clamp to a byte, matching Pillow's clip8()
-        inline uchar clip8(double value)
+        uchar clip8(double value)
         {
             int const rounded = static_cast<int>(std::floor(value + 0.5));
             return static_cast<uchar>(rounded < 0 ? 0 : (rounded > 255 ? 255 : rounded));
@@ -592,7 +592,7 @@ export namespace yolo::preprocessing {
         /// @note The support scales with the downscale factor, which is what produces
         ///       the antialiasing. When upscaling, filterscale clamps to 1.0 and this
         ///       degenerates to ordinary bilinear interpolation.
-        inline ResampleCoeffs compute_bilinear_coeffs(int inSize, int outSize)
+        ResampleCoeffs compute_bilinear_coeffs(int inSize, int outSize)
         {
             constexpr double filterSupport = 1.0; // Pillow's BILINEAR support
 
@@ -650,7 +650,7 @@ export namespace yolo::preprocessing {
     /// @note Two separable passes with an 8-bit intermediate, exactly like Pillow:
     ///       the horizontal result is rounded to bytes before the vertical pass, so
     ///       carrying float accumulators across both passes would NOT match.
-    inline void resize_antialias_bilinear(
+    void resize_antialias_bilinear(
         cv::Mat const& src,
         cv::Mat& dst,
         cv::Size const& dstSize)
@@ -737,7 +737,7 @@ export namespace yolo::preprocessing {
     /// @note segmentation.hpp inlines equivalent logic for mask prototypes; it is left
     ///       alone deliberately, but this is the natural helper to fold it onto next
     ///       time that path is touched.
-    inline void crop_letterbox_and_resize(
+    void crop_letterbox_and_resize(
         cv::Mat const& map,
         cv::Mat& out,
         cv::Size const& originalSize,

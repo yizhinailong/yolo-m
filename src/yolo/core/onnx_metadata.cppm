@@ -7,7 +7,7 @@ import mcpplibs.mwrap.onnxruntime;
 
 export namespace yolo::onnxmeta {
 
-    inline std::vector<std::string> parse_ultralytics_names_metadata(std::string const& raw)
+    std::vector<std::string> parse_ultralytics_names_metadata(std::string const& raw)
     {
         std::vector<std::pair<int, std::string>> pairs;
         // e.g. {0: 'person', 1: 'car', ...}
@@ -29,7 +29,7 @@ export namespace yolo::onnxmeta {
     }
 
     /// Read Ultralytics `names` custom metadata from an ONNX session, if present.
-    inline std::vector<std::string> try_get_exported_class_names(Ort::Session const& session)
+    std::vector<std::string> try_get_exported_class_names(Ort::Session const& session)
     {
         Ort::AllocatorWithDefaultOptions allocator;
         Ort::ModelMetadata meta = session.GetModelMetadata();

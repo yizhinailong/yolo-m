@@ -43,7 +43,7 @@ export namespace yolo::yoloe {
     namespace detail {
 
         /// Inline class names must match the ONNX export (same count as model.set_classes() in Python).
-        inline void validate_inline_classes_match_onnx_export(
+        void validate_inline_classes_match_onnx_export(
             std::vector<std::string> const& user,
             std::vector<std::string> const& exportedFromMetadata)
         {
@@ -259,7 +259,7 @@ export namespace yolo::yoloe {
     /// @param useGPU Whether to use CUDA GPU
     /// @param agnosticNms Use class-agnostic NMS (default true)
     /// @return Unique pointer to YOLOEDetector
-    inline std::unique_ptr<YOLOEDetector> create_yoloe_detector(
+    std::unique_ptr<YOLOEDetector> create_yoloe_detector(
         std::string const& modelPath,
         std::vector<std::string> const& classNames,
         bool useGPU = false,
@@ -274,7 +274,7 @@ export namespace yolo::yoloe {
     /// @param useGPU Whether to use CUDA GPU
     /// @param agnosticNms Use class-agnostic NMS (default true)
     /// @return Unique pointer to YOLOEDetector
-    inline std::unique_ptr<YOLOEDetector> create_yoloe_detector(
+    std::unique_ptr<YOLOEDetector> create_yoloe_detector(
         std::string const& modelPath,
         std::string const& labelsPath,
         bool useGPU = false,
@@ -289,7 +289,7 @@ export namespace yolo::yoloe {
     /// @param useGPU Whether to use CUDA GPU
     /// @param agnosticNms Use class-agnostic NMS (default true)
     /// @return Unique pointer to YOLOESegDetector
-    inline std::unique_ptr<YOLOESegDetector> create_yoloe_seg_detector(
+    std::unique_ptr<YOLOESegDetector> create_yoloe_seg_detector(
         std::string const& modelPath,
         std::vector<std::string> const& classNames,
         bool useGPU = false,
@@ -304,7 +304,7 @@ export namespace yolo::yoloe {
     /// @param useGPU Whether to use CUDA GPU
     /// @param agnosticNms Use class-agnostic NMS (default true)
     /// @return Unique pointer to YOLOESegDetector
-    inline std::unique_ptr<YOLOESegDetector> create_yoloe_seg_detector(
+    std::unique_ptr<YOLOESegDetector> create_yoloe_seg_detector(
         std::string const& modelPath,
         std::string const& labelsPath,
         bool useGPU = false,
@@ -320,7 +320,7 @@ export namespace yolo::yoloe {
     /// @param useGPU Whether to use CUDA GPU
     /// @param agnosticNms Use class-agnostic NMS (default true)
     /// @return Unique pointer to YOLOEDetector
-    inline std::unique_ptr<YOLOEDetector> create_yoloe_detector_from_memory(
+    std::unique_ptr<YOLOEDetector> create_yoloe_detector_from_memory(
         void const* modelData,
         size_t modelSize,
         std::vector<std::string> const& classNames,
@@ -337,7 +337,7 @@ export namespace yolo::yoloe {
     /// @param useGPU Whether to use CUDA GPU
     /// @param agnosticNms Use class-agnostic NMS (default true)
     /// @return Unique pointer to YOLOESegDetector
-    inline std::unique_ptr<YOLOESegDetector> create_yoloe_seg_detector_from_memory(
+    std::unique_ptr<YOLOESegDetector> create_yoloe_seg_detector_from_memory(
         void const* modelData,
         size_t modelSize,
         std::vector<std::string> const& classNames,

@@ -39,7 +39,7 @@ export namespace yolo {
 export namespace yolo::version {
 
     /// @brief Convert YOLOVersion enum to string
-    inline std::string to_string(YOLOVersion version)
+    std::string to_string(YOLOVersion version)
     {
         switch (version) {
             case YOLOVersion::Auto: return "Auto";
@@ -58,7 +58,7 @@ export namespace yolo::version {
     /// @param outputShape The shape of the first output tensor [batch, dim1, dim2, ...]
     /// @param numOutputs Number of output tensors from the model
     /// @return Detected YOLOVersion
-    inline YOLOVersion detect_from_output_shape(
+    YOLOVersion detect_from_output_shape(
         std::vector<int64_t> const& outputShape,
         size_t numOutputs = 1)
     {
@@ -99,7 +99,7 @@ export namespace yolo::version {
     /// @brief Detect YOLO version for classification model
     /// @param outputShape The shape of the output tensor
     /// @return Detected YOLOVersion (V11 or V12 for classification)
-    inline YOLOVersion detect_classification_version(std::vector<int64_t> const& outputShape)
+    YOLOVersion detect_classification_version(std::vector<int64_t> const& outputShape)
     {
         // Classification models typically have [batch, num_classes] output
         // V11 and V12 have same format, default to V11
@@ -107,7 +107,7 @@ export namespace yolo::version {
     }
 
     /// @brief Check if version requires NMS post-processing
-    inline bool requires_nms(YOLOVersion version)
+    bool requires_nms(YOLOVersion version)
     {
         // YOLOv10 and YOLOv26 have end-to-end NMS built into the model
         return version != YOLOVersion::V10 && version != YOLOVersion::V26;

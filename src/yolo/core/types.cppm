@@ -93,7 +93,7 @@ export namespace yolo {
     // ============================================================================
     // Skeleton connections for COCO pose format (17 keypoints)
     // ============================================================================
-    inline std::vector<std::pair<int, int>> const& get_pose_skeleton()
+    std::vector<std::pair<int, int>> const& get_pose_skeleton()
     {
         static std::vector<std::pair<int, int>> const POSE_SKELETON = {
             // Face connections

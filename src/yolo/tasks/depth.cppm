@@ -173,7 +173,7 @@ export namespace yolo::depth {
     /// @param modelPath Path to the ONNX model
     /// @param useGPU Whether to use GPU
     /// @return Unique pointer to estimator
-    inline std::unique_ptr<YOLODepthEstimator> create_depth_estimator(
+    std::unique_ptr<YOLODepthEstimator> create_depth_estimator(
         std::string const& modelPath,
         bool useGPU = false)
     {

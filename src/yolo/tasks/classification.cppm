@@ -48,7 +48,7 @@ export namespace yolo::cls {
     /// @param position Position for the text
     /// @param textColor Text color
     /// @param bgColor Background color
-    inline void draw_classification_result(
+    void draw_classification_result(
         cv::Mat& image,
         ClassificationResult const& result,
         cv::Point const& position = cv::Point(10, 30),
@@ -541,7 +541,7 @@ export namespace yolo::cls {
     /// @param version YOLO version
     /// @param useGPU Whether to use GPU
     /// @return Unique pointer to classifier
-    inline std::unique_ptr<YOLOClassifier> create_classifier(
+    std::unique_ptr<YOLOClassifier> create_classifier(
         std::string const& modelPath,
         std::string const& labelsPath,
         YOLOVersion version = YOLOVersion::V11,
@@ -564,7 +564,7 @@ export namespace yolo::cls {
     /// @param version YOLO version
     /// @param useGPU Whether to use GPU
     /// @return Unique pointer to classifier
-    inline std::unique_ptr<YOLOClassifier> create_classifier_from_memory(
+    std::unique_ptr<YOLOClassifier> create_classifier_from_memory(
         void const* modelData,
         size_t modelSize,
         std::vector<std::string> const& classNames,

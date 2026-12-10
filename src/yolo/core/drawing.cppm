@@ -27,7 +27,7 @@ export namespace yolo::drawing {
     /// @param classNames Vector of class names
     /// @param seed Random seed for reproducibility
     /// @return Vector of BGR colors
-    inline std::vector<cv::Scalar> generate_colors(
+    std::vector<cv::Scalar> generate_colors(
         std::vector<std::string> const& classNames,
         int seed = 42)
     {
@@ -63,7 +63,7 @@ export namespace yolo::drawing {
 
     /// @brief Get the Ultralytics pose palette colors
     /// @return Vector of BGR colors for pose visualization
-    inline std::vector<cv::Scalar> const& get_pose_palette()
+    std::vector<cv::Scalar> const& get_pose_palette()
     {
         static std::vector<cv::Scalar> const palette = {
             cv::Scalar(0, 128, 255),   // 0
@@ -100,7 +100,7 @@ export namespace yolo::drawing {
     /// @param label Text label
     /// @param color Box color
     /// @param thickness Line thickness
-    inline void draw_bounding_box(
+    void draw_bounding_box(
         cv::Mat& image,
         BoundingBox const& box,
         std::string const& label,
@@ -135,7 +135,7 @@ export namespace yolo::drawing {
     /// @param label Text label
     /// @param color Box color
     /// @param maskAlpha Transparency of the mask fill (0-1)
-    inline void draw_bounding_box_with_mask(
+    void draw_bounding_box_with_mask(
         cv::Mat& image,
         BoundingBox const& box,
         std::string const& label,
@@ -161,7 +161,7 @@ export namespace yolo::drawing {
     /// @param label Text label
     /// @param color Box color
     /// @param thickness Line thickness
-    inline void draw_oriented_bounding_box(
+    void draw_oriented_bounding_box(
         cv::Mat& image,
         OrientedBoundingBox const& obb,
         std::string const& label,
@@ -214,7 +214,7 @@ export namespace yolo::drawing {
     /// @param kptRadius Keypoint circle radius
     /// @param kptThreshold Minimum confidence to draw keypoint
     /// @param lineThickness Skeleton line thickness
-    inline void draw_pose_skeleton(
+    void draw_pose_skeleton(
         cv::Mat& image,
         std::vector<KeyPoint> const& keypoints,
         std::vector<std::pair<int, int>> const& skeleton,
@@ -269,7 +269,7 @@ export namespace yolo::drawing {
     /// @param mask Binary mask (CV_8UC1)
     /// @param color Mask color
     /// @param alpha Mask transparency (0-1)
-    inline void draw_segmentation_mask(
+    void draw_segmentation_mask(
         cv::Mat& image,
         cv::Mat const& mask,
         cv::Scalar const& color,
@@ -319,7 +319,7 @@ export namespace yolo::drawing {
         /// @brief numpy.percentile with linear interpolation, over a mutable pool
         /// @param pool Values to summarize; partially reordered in place
         /// @param q Percentile in [0, 100]
-        inline float percentile_in_place(std::vector<float>& pool, double q)
+        float percentile_in_place(std::vector<float>& pool, double q)
         {
             if (pool.empty()) {
                 return 0.0f;
@@ -355,7 +355,7 @@ export namespace yolo::drawing {
     /// @return BGR CV_8UC3 image at @p depth's size, invalid pixels black
     /// @note Port of ultralytics.utils.plotting.colorize_depth(). Pass explicit bounds for
     ///       video: per-frame percentiles make the overlay flicker between frames.
-    inline cv::Mat colorize_depth(
+    cv::Mat colorize_depth(
         cv::Mat const& depth,
         DepthColormap cmap = DepthColormap::Jet,
         DepthNorm mode = DepthNorm::Disparity,
@@ -448,7 +448,7 @@ export namespace yolo::drawing {
     /// @param vmin Lower bound of the colour range; NaN derives it
     /// @param vmax Upper bound of the colour range; NaN derives it
     /// @note Port of ultralytics.utils.plotting.Annotator.depth_map().
-    inline void draw_depth_map(
+    void draw_depth_map(
         cv::Mat& image,
         cv::Mat const& depth,
         float alpha = 0.6f,
