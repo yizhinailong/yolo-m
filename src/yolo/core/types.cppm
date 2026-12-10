@@ -1,4 +1,4 @@
-export module yolos.core.types;
+export module yolo.core.types;
 
 import std;
 
@@ -10,7 +10,7 @@ import std;
 // Author: YOLOs-CPP Team, https://github.com/Geekgineer/YOLOs-CPP
 // ============================================================================
 
-export namespace yolos {
+export namespace yolo {
 
     // ============================================================================
     // BoundingBox - Axis-aligned bounding box for detection, segmentation, pose
@@ -123,4 +123,4 @@ export namespace yolos {
         return POSE_SKELETON;
     }
 
-} // namespace yolos
+} // namespace yolo

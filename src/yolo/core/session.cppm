@@ -2,15 +2,15 @@ module;
 
 #include <mwrap/opencv/macros.hpp>
 
-export module yolos.core.session;
+export module yolo.core.session;
 
 import std;
 import mcpplibs.mwrap.opencv;
 import mcpplibs.mwrap.onnxruntime;
-import yolos.core.onnx_metadata;
-import yolos.core.preprocessing;
-import yolos.core.utils;
-import yolos.core.version;
+import yolo.core.onnx_metadata;
+import yolo.core.preprocessing;
+import yolo.core.utils;
+import yolo.core.version;
 
 // ============================================================================
 // YOLO ONNX Session Base
@@ -20,7 +20,7 @@ import yolos.core.version;
 // Author: YOLOs-CPP Team, https://github.com/Geekgineer/YOLOs-CPP
 // ============================================================================
 
-export namespace yolos {
+export namespace yolo {
 
     // ============================================================================
     // OrtSessionBase - Common ONNX Runtime session management
@@ -348,4 +348,4 @@ export namespace yolos {
         }
     };
 
-} // namespace yolos
+} // namespace yolo

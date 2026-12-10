@@ -2,14 +2,14 @@ module;
 
 #include <mwrap/opencv/macros.hpp>
 
-export module yolos.tasks.classification;
+export module yolo.tasks.classification;
 
 import std;
 import mcpplibs.mwrap.opencv;
 import mcpplibs.mwrap.onnxruntime;
-import yolos.core.version;
-import yolos.core.utils;
-import yolos.core.preprocessing;
+import yolo.core.version;
+import yolo.core.utils;
+import yolo.core.preprocessing;
 
 // ============================================================================
 // YOLO Image Classification
@@ -20,7 +20,7 @@ import yolos.core.preprocessing;
 // Author: YOLOs-CPP Team, https://github.com/Geekgineer/YOLOs-CPP
 // ============================================================================
 
-export namespace yolos::cls {
+export namespace yolo::cls {
 
     // ============================================================================
     // Classification Result Structure
@@ -590,4 +590,4 @@ export namespace yolos::cls {
         }
     }
 
-} // namespace yolos::cls
+} // namespace yolo::cls

@@ -1,15 +1,15 @@
 [package]
-name        = "yolo-m"
+name        = "yolo"
 version     = "0.1.0"
 description = "YOLOs-CPP adapted to the mcpp module toolchain"
 license     = "Apache-2.0"
 
-[targets.yolo-m]
+[targets.yolo]
 kind = "lib"
 
 [targets.image_inference]
 kind = "bin"
-main = "src/image_inference.cpp"
+main = "src/cmd/image_inference.cpp"
 
 [dependencies]
 mcpplibs.cmdline = "0.4.1"

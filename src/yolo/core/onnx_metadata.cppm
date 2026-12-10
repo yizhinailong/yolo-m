@@ -1,11 +1,11 @@
-export module yolos.core.onnx_metadata;
+export module yolo.core.onnx_metadata;
 
 import std;
 import mcpplibs.mwrap.onnxruntime;
 
 // Parse Ultralytics ONNX custom metadata "names" (Python dict string).
 
-export namespace yolos::onnxmeta {
+export namespace yolo::onnxmeta {
 
     inline std::vector<std::string> parse_ultralytics_names_metadata(std::string const& raw)
     {
@@ -44,4 +44,4 @@ export namespace yolos::onnxmeta {
         return parse_ultralytics_names_metadata(std::string(p));
     }
 
-} // namespace yolos::onnxmeta
+} // namespace yolo::onnxmeta

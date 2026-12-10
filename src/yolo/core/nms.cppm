@@ -2,11 +2,11 @@ module;
 
 #include <mwrap/opencv/macros.hpp>
 
-export module yolos.core.nms;
+export module yolo.core.nms;
 
 import std;
 import mcpplibs.mwrap.opencv;
-import yolos.core.types;
+import yolo.core.types;
 
 // ============================================================================
 // YOLO Non-Maximum Suppression
@@ -16,7 +16,7 @@ import yolos.core.types;
 // Author: YOLOs-CPP Team, https://github.com/Geekgineer/YOLOs-CPP
 // ============================================================================
 
-export namespace yolos::nms {
+export namespace yolo::nms {
 
     // ============================================================================
     // Standard NMS for Axis-Aligned Bounding Boxes
@@ -395,4 +395,4 @@ export namespace yolos::nms {
         return nms_rotated(offsetBoxes, scores, nmsThreshold, maxDet);
     }
 
-} // namespace yolos::nms
+} // namespace yolo::nms

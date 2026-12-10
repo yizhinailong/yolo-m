@@ -2,16 +2,16 @@ module;
 
 #include <mwrap/opencv/macros.hpp>
 
-export module yolos.tasks.depth;
+export module yolo.tasks.depth;
 
 import std;
 import mcpplibs.mwrap.opencv;
 import mcpplibs.mwrap.onnxruntime;
-import yolos.core.drawing;
-import yolos.core.preprocessing;
-import yolos.core.session;
-import yolos.core.types;
-import yolos.core.utils;
+import yolo.core.drawing;
+import yolo.core.preprocessing;
+import yolo.core.session;
+import yolo.core.types;
+import yolo.core.utils;
 
 // ============================================================================
 // YOLO Monocular Depth Estimation
@@ -26,7 +26,7 @@ import yolos.core.utils;
 // Author: YOLOs-CPP Team, https://github.com/Geekgineer/YOLOs-CPP
 // ============================================================================
 
-export namespace yolos::depth {
+export namespace yolo::depth {
 
     // ============================================================================
     // YOLODepthEstimator
@@ -180,4 +180,4 @@ export namespace yolos::depth {
         return std::make_unique<YOLODepthEstimator>(modelPath, useGPU);
     }
 
-} // namespace yolos::depth
+} // namespace yolo::depth

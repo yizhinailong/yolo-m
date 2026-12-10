@@ -2,12 +2,12 @@ module;
 
 #include <mwrap/opencv/macros.hpp>
 
-export module yolos.core.preprocessing;
+export module yolo.core.preprocessing;
 
 import std;
 import mcpplibs.mwrap.opencv;
-import yolos.core.types;
-import yolos.core.utils;
+import yolo.core.types;
+import yolo.core.utils;
 
 // ============================================================================
 // YOLO Preprocessing Utilities
@@ -18,7 +18,7 @@ import yolos.core.utils;
 // Author: YOLOs-CPP Team, https://github.com/Geekgineer/YOLOs-CPP
 // ============================================================================
 
-export namespace yolos::preprocessing {
+export namespace yolo::preprocessing {
 
     // ============================================================================
     // Pre-allocated Buffer for Inference
@@ -780,4 +780,4 @@ export namespace yolos::preprocessing {
         cv::resize(cropped, out, originalSize, 0, 0, interpolation);
     }
 
-} // namespace yolos::preprocessing
+} // namespace yolo::preprocessing

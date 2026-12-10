@@ -2,9 +2,9 @@ import std;
 
 import mcpplibs.cmdline;
 import mcpplibs.mwrap.opencv;
-import yolos;
+import yolo;
 
-using namespace yolos::det;
+using namespace yolo::det;
 
 namespace {
 

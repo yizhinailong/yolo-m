@@ -2,18 +2,18 @@ module;
 
 #include <mwrap/opencv/macros.hpp>
 
-export module yolos.tasks.segmentation;
+export module yolo.tasks.segmentation;
 
 import std;
 import mcpplibs.mwrap.opencv;
 import mcpplibs.mwrap.onnxruntime;
-import yolos.core.types;
-import yolos.core.version;
-import yolos.core.utils;
-import yolos.core.preprocessing;
-import yolos.core.nms;
-import yolos.core.drawing;
-import yolos.core.session;
+import yolo.core.types;
+import yolo.core.version;
+import yolo.core.utils;
+import yolo.core.preprocessing;
+import yolo.core.nms;
+import yolo.core.drawing;
+import yolo.core.session;
 
 // ============================================================================
 // YOLO Instance Segmentation
@@ -26,7 +26,7 @@ import yolos.core.session;
 // 2- Mohamed Samir, www.linkedin.com/in/mohamed-samir-7a730b237/
 // ============================================================================
 
-export namespace yolos::seg {
+export namespace yolo::seg {
 
     // ============================================================================
     // Segmentation Result Structure
@@ -587,4 +587,4 @@ export namespace yolos::seg {
         }
     };
 
-} // namespace yolos::seg
+} // namespace yolo::seg

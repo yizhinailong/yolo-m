@@ -2,18 +2,18 @@ module;
 
 #include <mwrap/opencv/macros.hpp>
 
-export module yolos.tasks.detection;
+export module yolo.tasks.detection;
 
 import std;
 import mcpplibs.mwrap.opencv;
 import mcpplibs.mwrap.onnxruntime;
-import yolos.core.types;
-import yolos.core.version;
-import yolos.core.utils;
-import yolos.core.preprocessing;
-import yolos.core.nms;
-import yolos.core.drawing;
-import yolos.core.session;
+import yolo.core.types;
+import yolo.core.version;
+import yolo.core.utils;
+import yolo.core.preprocessing;
+import yolo.core.nms;
+import yolo.core.drawing;
+import yolo.core.session;
 
 // ============================================================================
 // YOLO Object Detection
@@ -24,7 +24,7 @@ import yolos.core.session;
 // Author: YOLOs-CPP Team, https://github.com/Geekgineer/YOLOs-CPP
 // ============================================================================
 
-export namespace yolos::det {
+export namespace yolo::det {
 
     // ============================================================================
     // Detection Result Structure
@@ -753,4 +753,4 @@ export namespace yolos::det {
         }
     }
 
-} // namespace yolos::det
+} // namespace yolo::det

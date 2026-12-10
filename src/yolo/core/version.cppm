@@ -2,7 +2,7 @@ module;
 
 #include <stdint.h>
 
-export module yolos.core.version;
+export module yolo.core.version;
 
 import std;
 
@@ -15,7 +15,7 @@ import std;
 // Author: YOLOs-CPP Team, https://github.com/Geekgineer/YOLOs-CPP
 // ============================================================================
 
-export namespace yolos {
+export namespace yolo {
 
     // ============================================================================
     // YOLOVersion Enum
@@ -31,12 +31,12 @@ export namespace yolos {
         NAS   ///< YOLO-NAS format: two outputs [boxes, scores]
     };
 
-} // namespace yolos
+} // namespace yolo
 
 // ============================================================================
 // Version Detection Utilities
 // ============================================================================
-export namespace yolos::version {
+export namespace yolo::version {
 
     /// @brief Convert YOLOVersion enum to string
     inline std::string to_string(YOLOVersion version)
@@ -113,4 +113,4 @@ export namespace yolos::version {
         return version != YOLOVersion::V10 && version != YOLOVersion::V26;
     }
 
-} // namespace yolos::version
+} // namespace yolo::version

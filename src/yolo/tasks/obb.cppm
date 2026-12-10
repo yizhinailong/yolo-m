@@ -2,18 +2,18 @@ module;
 
 #include <mwrap/opencv/macros.hpp>
 
-export module yolos.tasks.obb;
+export module yolo.tasks.obb;
 
 import std;
 import mcpplibs.mwrap.opencv;
 import mcpplibs.mwrap.onnxruntime;
-import yolos.core.types;
-import yolos.core.version;
-import yolos.core.utils;
-import yolos.core.preprocessing;
-import yolos.core.nms;
-import yolos.core.drawing;
-import yolos.core.session;
+import yolo.core.types;
+import yolo.core.version;
+import yolo.core.utils;
+import yolo.core.preprocessing;
+import yolo.core.nms;
+import yolo.core.drawing;
+import yolo.core.session;
 
 // ============================================================================
 // YOLO Oriented Bounding Box Detection (OBB)
@@ -28,7 +28,7 @@ import yolos.core.session;
 // 3- Khaled Gabr, https://www.linkedin.com/in/khalidgabr/
 // ============================================================================
 
-export namespace yolos::obb {
+export namespace yolo::obb {
 
     // ============================================================================
     // OBB Detection Result Structure
@@ -387,4 +387,4 @@ export namespace yolos::obb {
         }
     };
 
-} // namespace yolos::obb
+} // namespace yolo::obb

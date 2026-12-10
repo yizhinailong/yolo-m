@@ -2,11 +2,11 @@ module;
 
 #include <mwrap/opencv/macros.hpp>
 
-export module yolos.core.drawing;
+export module yolo.core.drawing;
 
 import std;
 import mcpplibs.mwrap.opencv;
-import yolos.core.types;
+import yolo.core.types;
 
 // ============================================================================
 // YOLO Drawing Utilities
@@ -17,7 +17,7 @@ import yolos.core.types;
 // Author: YOLOs-CPP Team, https://github.com/Geekgineer/YOLOs-CPP
 // ============================================================================
 
-export namespace yolos::drawing {
+export namespace yolo::drawing {
 
     // ============================================================================
     // Color Generation
@@ -469,4 +469,4 @@ export namespace yolos::drawing {
         cv::addWeighted(image, 1.0 - alpha, heat, alpha, 0.0, image);
     }
 
-} // namespace yolos::drawing
+} // namespace yolo::drawing

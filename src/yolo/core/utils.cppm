@@ -2,7 +2,7 @@ module;
 
 #include <stdint.h>
 
-export module yolos.core.utils;
+export module yolo.core.utils;
 
 import std;
 
@@ -15,7 +15,7 @@ import std;
 // Author: YOLOs-CPP Team, https://github.com/Geekgineer/YOLOs-CPP
 // ============================================================================
 
-export namespace yolos::utils {
+export namespace yolo::utils {
 
     /// @brief Trim leading/trailing ASCII whitespace (for optional label paths)
     inline std::string trim_string(std::string_view text)
@@ -145,4 +145,4 @@ export namespace yolos::utils {
         }
     }
 
-} // namespace yolos::utils
+} // namespace yolo::utils

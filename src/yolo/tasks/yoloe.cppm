@@ -2,15 +2,15 @@ module;
 
 #include <mwrap/opencv/macros.hpp>
 
-export module yolos.tasks.yoloe;
+export module yolo.tasks.yoloe;
 
 import std;
 import mcpplibs.mwrap.opencv;
-import yolos.tasks.detection;
-import yolos.tasks.segmentation;
-import yolos.core.drawing;
-import yolos.core.utils;
-import yolos.core.version;
+import yolo.tasks.detection;
+import yolo.tasks.segmentation;
+import yolo.core.drawing;
+import yolo.core.utils;
+import yolo.core.version;
 
 // ============================================================================
 // YOLOE: Real-Time Seeing Anything
@@ -38,7 +38,7 @@ import yolos.core.version;
 //   YOLOs-CPP Team, https://github.com/Geekgineer/YOLOs-CPP
 // ============================================================================
 
-export namespace yolos::yoloe {
+export namespace yolo::yoloe {
 
     namespace detail {
 
@@ -347,4 +347,4 @@ export namespace yolos::yoloe {
         return std::make_unique<YOLOESegDetector>(modelData, modelSize, classNames, useGPU, agnosticNms);
     }
 
-} // namespace yolos::yoloe
+} // namespace yolo::yoloe
