@@ -9,30 +9,15 @@ import mcpplibs.mwrap.opencv;
 import yolo.core.types;
 import yolo.core.utils;
 
-// ============================================================================
-// YOLO Preprocessing Utilities
-// ============================================================================
-// Optimized image preprocessing functions for YOLO inference including
-// letterbox resizing, coordinate scaling, and blob conversion.
-//
-// Author: YOLOs-CPP Team, https://github.com/Geekgineer/YOLOs-CPP
-// ============================================================================
-
 export namespace yolo::preprocessing {
 
-    // ============================================================================
-    // Pre-allocated Buffer for Inference
-    // ============================================================================
-
-    /// @brief Pre-allocated inference buffer to avoid per-frame allocations
     struct InferenceBuffer {
-        std::vector<float> blob;   ///< CHW format blob for ONNX
-        cv::Mat resized;           ///< Letterboxed image
-        cv::Mat rgb_float;         ///< RGB float image
-        cv::Size last_input_size;  ///< Last input size (for reuse check)
-        cv::Size last_target_size; ///< Last target size
+        std::vector<float> blob;
+        cv::Mat resized;
+        cv::Mat rgb_float;
+        cv::Size last_input_size;
+        cv::Size last_target_size;
 
-        /// @brief Ensure blob has required capacity
         void EnsureCapacity(int height, int width, int channels = 3)
         {
             size_t required = static_cast<size_t>(height * width * channels);
@@ -42,19 +27,6 @@ export namespace yolo::preprocessing {
         }
     };
 
-    // ============================================================================
-    // LetterBox Resizing
-    // ============================================================================
-
-    /// @brief Resize an image with letterboxing to maintain aspect ratio
-    /// @param image Input image
-    /// @param outImage Output resized and padded image
-    /// @param newShape Desired output size
-    /// @param color Padding color (default is gray 114,114,114)
-    /// @param autoSize If true, use minimum rectangle to resize
-    /// @param scaleFill Whether to scale to fill without keeping aspect ratio
-    /// @param scaleUp Whether to allow scaling up of the image
-    /// @param stride Stride size for padding alignment
     void letter_box(
         cv::Mat const& image,
         cv::Mat& outImage,
@@ -66,62 +38,42 @@ export namespace yolo::preprocessing {
         int stride = 32)
     {
 
-        // Calculate the scaling ratio to fit the image within the new shape
         float ratio = std::min(static_cast<float>(newShape.height) / image.rows, static_cast<float>(newShape.width) / image.cols);
 
-        // Prevent scaling up if not allowed
         if (!scaleUp) {
             ratio = std::min(ratio, 1.0f);
         }
 
-        // Calculate new dimensions after scaling (use round to match Ultralytics)
         int newUnpadW = static_cast<int>(std::nearbyint(image.cols * ratio));
         int newUnpadH = static_cast<int>(std::nearbyint(image.rows * ratio));
 
-        // Calculate padding needed to reach the desired shape
         int dw = newShape.width - newUnpadW;
         int dh = newShape.height - newUnpadH;
 
         if (autoSize) {
-            // Ensure padding is a multiple of stride for model compatibility
             dw = dw % stride;
             dh = dh % stride;
         } else if (scaleFill) {
-            // Scale to fill without maintaining aspect ratio
             newUnpadW = newShape.width;
             newUnpadH = newShape.height;
             dw = 0;
             dh = 0;
         }
 
-        // Calculate separate padding for left/right and top/bottom
         int padLeft = dw / 2;
         int padRight = dw - padLeft;
         int padTop = dh / 2;
         int padBottom = dh - padTop;
 
-        // Resize the image if dimensions differ
         if (image.cols != newUnpadW || image.rows != newUnpadH) {
             cv::resize(image, outImage, cv::Size(newUnpadW, newUnpadH), 0, 0, cv::INTER_LINEAR);
         } else {
             outImage = image.clone();
         }
 
-        // Apply padding to reach the desired shape
         cv::copyMakeBorder(outImage, outImage, padTop, padBottom, padLeft, padRight, cv::BORDER_CONSTANT, color);
     }
 
-    /// @brief Alternative letterbox with center option (matches Ultralytics)
-    /// @param image Input image
-    /// @param outImage Output resized and padded image
-    /// @param newShape Desired output size (default 640x640)
-    /// @param autoSize If true, use minimum rectangle to resize
-    /// @param scaleFill Whether to scale to fill without keeping aspect ratio
-    /// @param scaleUp Whether to allow scaling up of the image
-    /// @param center If true, center the placed image
-    /// @param stride Stride of the model
-    /// @param paddingValue Padding value (default is 114)
-    /// @param interpolation Interpolation method
     void letter_box_centered(
         cv::Mat const& image,
         cv::Mat& outImage,
@@ -141,7 +93,6 @@ export namespace yolo::preprocessing {
             ratio = std::min(ratio, 1.0f);
         }
 
-        // Use round to match Ultralytics
         int newUnpadW = static_cast<int>(std::round(image.cols * ratio));
         int newUnpadH = static_cast<int>(std::round(image.rows * ratio));
 
@@ -177,16 +128,6 @@ export namespace yolo::preprocessing {
         cv::copyMakeBorder(outImage, outImage, top, bottom, left, right, cv::BORDER_CONSTANT, paddingValue);
     }
 
-    // ============================================================================
-    // Coordinate Scaling
-    // ============================================================================
-
-    /// @brief Scale detection coordinates from letterbox space back to original image size
-    /// @param letterboxShape Shape of the letterboxed image used for inference
-    /// @param coords Bounding box in letterbox coordinates
-    /// @param originalShape Original image size before letterboxing
-    /// @param clip Whether to clip coordinates to image boundaries
-    /// @return Scaled bounding box in original image coordinates
     BoundingBox scale_coords(
         cv::Size const& letterboxShape,
         BoundingBox const& coords,
@@ -215,12 +156,6 @@ export namespace yolo::preprocessing {
         return result;
     }
 
-    /// @brief Scale keypoint coordinates from letterbox space back to original image size
-    /// @param letterboxShape Shape of the letterboxed image
-    /// @param keypoint Keypoint in letterbox coordinates
-    /// @param originalShape Original image size
-    /// @param clip Whether to clip coordinates to image boundaries
-    /// @return Scaled keypoint in original image coordinates
     KeyPoint scale_keypoint(
         cv::Size const& letterboxShape,
         KeyPoint const& keypoint,
@@ -246,12 +181,6 @@ export namespace yolo::preprocessing {
         return result;
     }
 
-    /// @brief Get letterbox padding and scale parameters
-    /// @param originalShape Original image size
-    /// @param letterboxShape Letterboxed image size
-    /// @param[out] scale Scale factor applied
-    /// @param[out] padX Horizontal padding
-    /// @param[out] padY Vertical padding
     void get_letterbox_params(
         cv::Size const& originalShape,
         cv::Size const& letterboxShape,
@@ -264,19 +193,6 @@ export namespace yolo::preprocessing {
         padY = (letterboxShape.height - originalShape.height * scale) / 2.0f;
     }
 
-    // ============================================================================
-    // Optimized Single-Pass Preprocessing
-    // ============================================================================
-
-    /// @brief Fast letterbox writing directly into a caller-owned CHW float slice
-    /// @param image Input BGR image
-    /// @param dst Destination CHW slice; must hold at least
-    ///            targetChannels * targetSize.height * targetSize.width floats
-    /// @param targetChannels Target channels for inference
-    /// @param targetSize Target size for inference (used verbatim, no stride alignment)
-    /// @param padColor Padding color value (0-255, default 114)
-    /// @note Only the requested slice is written, so this is safe to use for one
-    ///       image of a batched N*C*H*W blob.
     void letter_box_to_blob_ptr(
         cv::Mat const& image,
         float* dst,
@@ -290,25 +206,20 @@ export namespace yolo::preprocessing {
         int const dstH = targetSize.height;
         int const dstW = targetSize.width;
 
-        // Calculate scale and padding (match Ultralytics exactly)
         float const scale = std::min(static_cast<float>(dstH) / srcH, static_cast<float>(dstW) / srcW);
 
-        // Ultralytics uses round() for new dimensions
         int const newH = static_cast<int>(std::nearbyint(srcH * scale));
         int const newW = static_cast<int>(std::nearbyint(srcW * scale));
 
-        // Ultralytics uses asymmetric padding with -0.1/+0.1 adjustment
         float const dh = (dstH - newH) / 2.0f;
         float const dw = (dstW - newW) / 2.0f;
         int const padTop = static_cast<int>(std::nearbyint(dh - 0.1f));
         int const padLeft = static_cast<int>(std::nearbyint(dw - 0.1f));
 
-        // Fill this slice with padding color (normalized)
         size_t const sliceSize = static_cast<size_t>(dstH) * dstW * targetChannels;
         float const padNorm = padColor / 255.0f;
         std::fill(dst, dst + sliceSize, padNorm);
 
-        // Resize image
         cv::Mat resized;
         if (newW != srcW || newH != srcH) {
             cv::resize(image, resized, cv::Size(newW, newH), 0, 0, cv::INTER_LINEAR);
@@ -318,7 +229,6 @@ export namespace yolo::preprocessing {
 
         constexpr float scale255 = 1.0f / 255.0f;
         if (targetChannels == 3) {
-            // Convert BGR to RGB and normalize directly into blob (CHW format)
             float* rChannel = dst;
             float* gChannel = dst + dstH * dstW;
             float* bChannel = dst + 2 * dstH * dstW;
@@ -332,14 +242,12 @@ export namespace yolo::preprocessing {
                     int const dstIdx = dstY * dstW + dstX;
                     int const srcIdx = x * 3;
 
-                    // BGR to RGB conversion + normalization
                     bChannel[dstIdx] = row[srcIdx + 0] * scale255;
                     gChannel[dstIdx] = row[srcIdx + 1] * scale255;
                     rChannel[dstIdx] = row[srcIdx + 2] * scale255;
                 }
             }
         } else {
-            // normalize directly into blob (single channel)
             float* channel = dst;
 
             for (int y = 0; y < newH; ++y) {
@@ -356,13 +264,6 @@ export namespace yolo::preprocessing {
         }
     }
 
-    /// @brief Fast letterbox with direct blob output (avoids intermediate copies)
-    /// @param image Input BGR image
-    /// @param blob Output CHW float blob (resized if too small)
-    /// @param targetChannels Target channels for inference
-    /// @param targetSize Target size for inference
-    /// @param[out] actualSize Actual output size after letterboxing
-    /// @param padColor Padding color value (0-255, default 114)
     void letter_box_to_blob(
         cv::Mat const& image,
         std::vector<float>& blob,
@@ -374,7 +275,6 @@ export namespace yolo::preprocessing {
 
         actualSize = targetSize;
 
-        // Ensure blob capacity
         size_t const totalSize = static_cast<size_t>(targetSize.height) * targetSize.width * targetChannels;
         if (blob.size() < totalSize) {
             blob.resize(totalSize);
@@ -383,15 +283,6 @@ export namespace yolo::preprocessing {
         letter_box_to_blob_ptr(image, blob.data(), targetChannels, targetSize, padColor);
     }
 
-    /// @brief Letterbox a batch of images into a single contiguous N*C*H*W blob
-    /// @param images Input BGR images
-    /// @param blob Output N*C*H*W float blob (resized if too small)
-    /// @param targetChannels Target channels for inference
-    /// @param targetSize Target size shared by every image in the batch
-    /// @param padColor Padding color value (0-255, default 114)
-    /// @note All images share one letterbox target, which is what a batched tensor
-    ///       requires. Per-image scale/padding still differ and must be recovered
-    ///       with get_scale_pad(images[i].size(), targetSize, ...) during postprocessing.
     void letter_box_to_batch_blob(
         std::vector<cv::Mat> const& images,
         std::vector<float>& blob,
@@ -411,13 +302,6 @@ export namespace yolo::preprocessing {
         }
     }
 
-    /// @brief Fast letterbox with buffer reuse
-    /// @param image Input BGR image
-    /// @param buffer Pre-allocated inference buffer
-    /// @param targetChannels Target channels for inference
-    /// @param targetSize Target size for inference
-    /// @param[out] actualSize Actual output size
-    /// @param dynamicShape Whether to use dynamic shape
     void letter_box_to_blob(
         cv::Mat const& image,
         InferenceBuffer& buffer,
@@ -432,14 +316,11 @@ export namespace yolo::preprocessing {
         int dstH = targetSize.height;
         int dstW = targetSize.width;
 
-        // Calculate scale (match Ultralytics exactly)
         float const scale = std::min(static_cast<float>(dstH) / srcH, static_cast<float>(dstW) / srcW);
 
-        // Ultralytics uses round() for new dimensions
         int newH = static_cast<int>(std::nearbyint(srcH * scale));
         int newW = static_cast<int>(std::nearbyint(srcW * scale));
 
-        // For dynamic shape, adjust to stride-aligned minimum size
         if (dynamicShape) {
             constexpr int stride = 32;
             dstH = ((newH + stride - 1) / stride) * stride;
@@ -449,26 +330,22 @@ export namespace yolo::preprocessing {
         actualSize = cv::Size(dstW, dstH);
         buffer.EnsureCapacity(dstH, dstW, targetChannels);
 
-        // Ultralytics uses asymmetric padding with -0.1/+0.1 adjustment
         float const dh = (dstH - newH) / 2.0f;
         float const dw = (dstW - newW) / 2.0f;
         int const padTop = static_cast<int>(std::nearbyint(dh - 0.1f));
         int const padLeft = static_cast<int>(std::nearbyint(dw - 0.1f));
 
-        // Fill with padding (normalized 114/255)
         constexpr float padNorm = 114.0f / 255.0f;
         std::fill(buffer.blob.begin(), buffer.blob.begin() + dstH * dstW * targetChannels, padNorm);
 
-        // Resize if needed
         if (newW != srcW || newH != srcH) {
             cv::resize(image, buffer.resized, cv::Size(newW, newH), 0, 0, cv::INTER_LINEAR);
         } else {
-            buffer.resized = image; // Reference, no copy
+            buffer.resized = image;
         }
 
         constexpr float scale255 = 1.0f / 255.0f;
         if (targetChannels == 3) {
-            // Direct BGR->RGB + normalize to CHW blob
             float* rChannel = buffer.blob.data();
             float* gChannel = buffer.blob.data() + dstH * dstW;
             float* bChannel = buffer.blob.data() + 2 * dstH * dstW;
@@ -488,7 +365,6 @@ export namespace yolo::preprocessing {
                 }
             }
         } else {
-            // normalize directly into blob (single channel)
             float* blobPtr = buffer.blob.data();
             for (int y = 0; y < newH; ++y) {
                 int const dstY = y + padTop;
@@ -505,12 +381,6 @@ export namespace yolo::preprocessing {
         buffer.last_target_size = actualSize;
     }
 
-    /// @brief Get scale and padding info from letterbox operation
-    /// @param originalSize Original image size
-    /// @param letterboxSize Letterboxed image size
-    /// @param[out] scale Scale factor
-    /// @param[out] padX X padding
-    /// @param[out] padY Y padding
     void get_scale_pad(
         cv::Size const& originalSize,
         cv::Size const& letterboxSize,
@@ -520,29 +390,15 @@ export namespace yolo::preprocessing {
     {
         scale = std::min(static_cast<float>(letterboxSize.height) / originalSize.height, static_cast<float>(letterboxSize.width) / originalSize.width);
 
-        // Python round() breaks ties to even; std::nearbyint does the same under the
-        // default rounding mode, std::round does not.
         int const newW = static_cast<int>(std::nearbyint(originalSize.width * scale));
         int const newH = static_cast<int>(std::nearbyint(originalSize.height * scale));
 
-        // Return the padding the letterbox ACTUALLY applied, which is an integer:
-        // letter_box_to_blob pads by nearbyint(dw - 0.1). Returning the unrounded dw instead
-        // descales against padding that was never there, biasing every box by up to half a
-        // letterbox pixel - which the gain then magnifies into original-image pixels.
-        // This mirrors ultralytics.utils.ops.scale_boxes():
-        //     pad_x = round((img1_w - round(img0_w * gain)) / 2 - 0.1)
         float const dw = (letterboxSize.width - newW) / 2.0f;
         float const dh = (letterboxSize.height - newH) / 2.0f;
         padX = std::nearbyint(dw - 0.1f);
         padY = std::nearbyint(dh - 0.1f);
     }
 
-    /// @brief Fast coordinate descaling (batch operation)
-    /// @param coords Array of x,y coordinates to descale
-    /// @param count Number of coordinate pairs
-    /// @param scale Letterbox scale
-    /// @param padX X padding
-    /// @param padY Y padding
     void descale_coords_batch(
         float* coords,
         size_t count,
@@ -557,44 +413,24 @@ export namespace yolo::preprocessing {
         }
     }
 
-    // ============================================================================
-    // Antialiased Bilinear Resize (PIL-compatible)
-    // ============================================================================
-    // Ultralytics preprocesses classification images with torchvision's
-    // T.Resize(size, BILINEAR) applied to a PIL image, and PIL's BILINEAR filter is
-    // *antialiased*: its support widens with the downscale factor so every source
-    // pixel contributes. cv::resize(INTER_LINEAR) always samples a 2x2 neighborhood
-    // and therefore aliases when downscaling, which shifted classification
-    // confidences noticeably and could even change the top-1 class.
-    //
-    // The functions below reproduce Pillow's algorithm (src/libImaging/Resample.c).
-
     namespace detail {
 
-        /// @brief Per-output-pixel filter weights for one axis
         struct ResampleCoeffs {
-            int ksize{ 0 };             ///< Stride between per-pixel weight runs
-            std::vector<float> weights; ///< outSize * ksize weights
-            std::vector<int> starts;    ///< First contributing source index
-            std::vector<int> counts;    ///< Number of contributing source pixels
+            int ksize{ 0 };
+            std::vector<float> weights;
+            std::vector<int> starts;
+            std::vector<int> counts;
         };
 
-        /// @brief Round-half-up then clamp to a byte, matching Pillow's clip8()
         uchar clip8(double value)
         {
             int const rounded = static_cast<int>(std::floor(value + 0.5));
             return static_cast<uchar>(rounded < 0 ? 0 : (rounded > 255 ? 255 : rounded));
         }
 
-        /// @brief Compute Pillow's triangle-filter weights for one axis
-        /// @param inSize Source length along the axis
-        /// @param outSize Destination length along the axis
-        /// @note The support scales with the downscale factor, which is what produces
-        ///       the antialiasing. When upscaling, filterscale clamps to 1.0 and this
-        ///       degenerates to ordinary bilinear interpolation.
         ResampleCoeffs compute_bilinear_coeffs(int inSize, int outSize)
         {
-            constexpr double filterSupport = 1.0; // Pillow's BILINEAR support
+            constexpr double filterSupport = 1.0;
 
             double const scale = static_cast<double>(inSize) / outSize;
             double const filterscale = (scale < 1.0) ? 1.0 : scale;
@@ -641,15 +477,8 @@ export namespace yolo::preprocessing {
             return coeffs;
         }
 
-    } // namespace detail
+    }
 
-    /// @brief Antialiased bilinear resize matching PIL/Pillow (8-bit input)
-    /// @param src Source image, CV_8U with any channel count
-    /// @param dst Destination image, same type as @p src
-    /// @param dstSize Target size
-    /// @note Two separable passes with an 8-bit intermediate, exactly like Pillow:
-    ///       the horizontal result is rounded to bytes before the vertical pass, so
-    ///       carrying float accumulators across both passes would NOT match.
     void resize_antialias_bilinear(
         cv::Mat const& src,
         cv::Mat& dst,
@@ -660,7 +489,6 @@ export namespace yolo::preprocessing {
 
         int const channels = src.channels();
 
-        // Horizontal pass
         cv::Mat temp;
         if (src.cols != dstSize.width) {
             temp.create(src.rows, dstSize.width, src.type());
@@ -688,7 +516,6 @@ export namespace yolo::preprocessing {
             temp = src;
         }
 
-        // Vertical pass
         if (temp.rows != dstSize.height) {
             cv::Mat out(dstSize.height, temp.cols, src.type());
             detail::ResampleCoeffs const cy = detail::compute_bilinear_coeffs(temp.rows, dstSize.height);
@@ -699,7 +526,6 @@ export namespace yolo::preprocessing {
                 int const count = cy.counts[y];
                 uchar* dstRow = out.ptr<uchar>(y);
 
-                // Hoist the contributing row pointers out of the per-pixel loop
                 std::vector<uchar const*> srcRows(static_cast<size_t>(count));
                 for (int k = 0; k < count; ++k) {
                     srcRows[static_cast<size_t>(k)] = temp.ptr<uchar>(start + k);
@@ -718,25 +544,10 @@ export namespace yolo::preprocessing {
             }
             dst = out;
         } else {
-            dst = temp.clone(); // temp may alias src, so never hand back a view
+            dst = temp.clone();
         }
     }
 
-    // ============================================================================
-    // Dense Map Rescaling
-    // ============================================================================
-
-    /// @brief Crop letterbox padding from a dense map and rescale to the original size
-    /// @param map Dense single-channel map in letterbox space (CV_32FC1)
-    /// @param out Result, sized to @p originalSize; always a fresh buffer, never a view
-    /// @param originalSize Target size (the un-letterboxed image)
-    /// @param interpolation Resize interpolation (INTER_LINEAR matches Ultralytics)
-    /// @note Port of ultralytics.utils.ops.scale_masks(). Gain and padding are derived
-    ///       from @p map's own dimensions rather than from the letterbox size, so this
-    ///       stays correct for maps emitted at reduced resolution.
-    /// @note segmentation.hpp inlines equivalent logic for mask prototypes; it is left
-    ///       alone deliberately, but this is the natural helper to fold it onto next
-    ///       time that path is touched.
     void crop_letterbox_and_resize(
         cv::Mat const& map,
         cv::Mat& out,
@@ -757,20 +568,14 @@ export namespace yolo::preprocessing {
         }
 
         double const gain = std::min(static_cast<double>(mapH) / dstH, static_cast<double>(mapW) / dstW);
-        // Python round() is round-half-to-even here too, not just below: for a 320x320 map
-        // and a 640x241 target, dstH * gain is exactly 120.5, and half-away-from-zero would
-        // shift the crop by one row (121 rows instead of 120).
         double const padW = (mapW - std::nearbyint(dstW * gain)) / 2.0;
         double const padH = (mapH - std::nearbyint(dstH * gain)) / 2.0;
 
-        // Ultralytics uses Python round(), which breaks ties to even: std::nearbyint
-        // does the same under the default rounding mode.
         int top = static_cast<int>(std::nearbyint(padH - 0.1));
         int left = static_cast<int>(std::nearbyint(padW - 0.1));
         int bottom = mapH - static_cast<int>(std::nearbyint(padH + 0.1));
         int right = mapW - static_cast<int>(std::nearbyint(padW + 0.1));
 
-        // Clamp so a pathological map size cannot produce an invalid ROI
         top = std::max(0, std::min(top, mapH - 1));
         left = std::max(0, std::min(left, mapW - 1));
         bottom = std::max(top + 1, std::min(bottom, mapH));
@@ -780,4 +585,4 @@ export namespace yolo::preprocessing {
         cv::resize(cropped, out, originalSize, 0, 0, interpolation);
     }
 
-} // namespace yolo::preprocessing
+}

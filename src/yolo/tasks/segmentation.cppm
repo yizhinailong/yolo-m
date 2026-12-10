@@ -15,29 +15,13 @@ import yolo.core.nms;
 import yolo.core.drawing;
 import yolo.core.session;
 
-// ============================================================================
-// YOLO Instance Segmentation
-// ============================================================================
-// Instance segmentation using YOLO models with mask prediction.
-// Supports YOLOv8-seg and YOLOv11-seg models.
-//
-// Authors:
-// YOLOs-CPP Team, https://github.com/Geekgineer/YOLOs-CPP
-// 2- Mohamed Samir, www.linkedin.com/in/mohamed-samir-7a730b237/
-// ============================================================================
-
 export namespace yolo::seg {
 
-    // ============================================================================
-    // Segmentation Result Structure
-    // ============================================================================
-
-    /// @brief Segmentation result containing bounding box, confidence, class ID, and mask
     struct Segmentation {
-        BoundingBox box;    ///< Axis-aligned bounding box
-        float conf{ 0.0f }; ///< Confidence score
-        int class_id{ 0 };  ///< Class ID
-        cv::Mat mask;       ///< Binary mask (CV_8UC1) in original image coordinates
+        BoundingBox box;
+        float conf{ 0.0f };
+        int class_id{ 0 };
+        cv::Mat mask;
 
         Segmentation() = default;
 
@@ -45,17 +29,8 @@ export namespace yolo::seg {
             : box(box_), conf(conf_), class_id(classId_), mask(mask_) {}
     };
 
-    // ============================================================================
-    // YOLOSegDetector Class
-    // ============================================================================
-
-    /// @brief YOLO segmentation detector with mask prediction
     class YOLOSegDetector : public OrtSessionBase {
     public:
-        /// @brief Constructor
-        /// @param modelPath Path to the ONNX model file
-        /// @param labelsPath Path to the class names file
-        /// @param useGPU Whether to use GPU for inference
         YOLOSegDetector(
             std::string const& modelPath,
             std::string const& labelsPath,
@@ -63,7 +38,6 @@ export namespace yolo::seg {
             : OrtSessionBase(modelPath, useGPU)
         {
 
-            // Validate output count for segmentation models
             if (m_num_output_nodes != 2) {
                 throw std::runtime_error("Expected 2 output nodes for segmentation model (output0 and output1)");
             }
@@ -75,18 +49,9 @@ export namespace yolo::seg {
             m_class_names = std::move(*classNames);
             m_class_colors = drawing::generate_colors(m_class_names);
 
-            // Pre-allocate inference buffer
             m_buffer.EnsureCapacity(m_input_shape.height, m_input_shape.width, m_input_channels);
         }
 
-        /// @brief Constructor loading the model from memory instead of a file
-        /// @param modelData Pointer to the serialized ONNX model bytes
-        /// @param modelSize Size of the buffer in bytes
-        /// @param classNames Class names in class-id order; when empty, the
-        ///        Ultralytics `names` entry from the ONNX metadata is used
-        /// @param useGPU Whether to use GPU for inference
-        /// @note ONNX Runtime copies the buffer during session creation, so
-        ///       @p modelData may be freed once the constructor returns.
         YOLOSegDetector(
             void const* modelData,
             size_t modelSize,
@@ -95,7 +60,6 @@ export namespace yolo::seg {
             : OrtSessionBase(modelData, modelSize, useGPU)
         {
 
-            // Validate output count for segmentation models
             if (m_num_output_nodes != 2) {
                 throw std::runtime_error("Expected 2 output nodes for segmentation model (output0 and output1)");
             }
@@ -103,48 +67,27 @@ export namespace yolo::seg {
             m_class_names = classNames.empty() ? GetExportedClassNamesFromMetadata() : classNames;
             m_class_colors = drawing::generate_colors(m_class_names);
 
-            // Pre-allocate inference buffer
             m_buffer.EnsureCapacity(m_input_shape.height, m_input_shape.width, m_input_channels);
         }
 
         virtual ~YOLOSegDetector() = default;
 
-        /// @brief Run segmentation on an image (optimized with buffer reuse)
-        /// @param image Input image (BGR format)
-        /// @param confThreshold Confidence threshold
-        /// @param iouThreshold IoU threshold for NMS
-        /// @return Vector of segmentation results
         std::vector<Segmentation> Segment(
             cv::Mat const& image,
             float confThreshold = 0.4f,
             float iouThreshold = 0.45f)
         {
-            // Optimized preprocessing with buffer reuse
             cv::Size actualSize;
             preprocessing::letter_box_to_blob(image, m_buffer, m_input_channels, m_input_shape, actualSize, m_is_dynamic_input_shape);
 
-            // Create input tensor (uses pre-allocated blob)
             std::vector<int64_t> inputTensorShape = { 1, static_cast<int64_t>(m_input_channels), actualSize.height, actualSize.width };
             Ort::Value inputTensor = createInputTensor(m_buffer.blob.data(), inputTensorShape);
 
-            // Run inference
             std::vector<Ort::Value> outputTensors = runInference(inputTensor);
 
-            // Postprocess
             return postprocess(image.size(), actualSize, outputTensors, confThreshold, iouThreshold);
         }
 
-        /// @brief Run segmentation on several images with a single ONNX Runtime call
-        /// @param images Input images (BGR format)
-        /// @param confThreshold Confidence threshold
-        /// @param iouThreshold IoU threshold for NMS
-        /// @return One segmentation vector per input image, in input order
-        /// @note Packs the batch into one N*C*H*W tensor when the model accepts the
-        ///       batch size (dynamic batch dimension, or a fixed one that matches
-        ///       images.size()); otherwise falls back to Segment() per image.
-        /// @note Batched runs letterbox every image to the model input shape, so a
-        ///       dynamic-input-shape model can return slightly different masks than
-        ///       Segment(), which picks a per-image stride-aligned shape.
         virtual std::vector<std::vector<Segmentation>> BatchSegment(
             std::vector<cv::Mat> const& images,
             float confThreshold = 0.4f,
@@ -159,8 +102,6 @@ export namespace yolo::seg {
                 try {
                     return batchSegmentPacked(images, confThreshold, iouThreshold);
                 } catch (Ort::Exception const&) {
-                    // Some exports declare a dynamic batch dimension the graph cannot
-                    // actually run (hard-coded Reshape targets, for instance).
                 }
             }
 
@@ -171,10 +112,6 @@ export namespace yolo::seg {
             return results;
         }
 
-        /// @brief Draw segmentations with boxes and labels on an image
-        /// @param image Image to draw on
-        /// @param results Vector of segmentation results
-        /// @param maskAlpha Mask transparency (0-1)
         void DrawSegmentations(
             cv::Mat& image,
             std::vector<Segmentation> const& results,
@@ -187,19 +124,16 @@ export namespace yolo::seg {
 
                 cv::Scalar const& color = m_class_colors[seg.class_id % m_class_colors.size()];
 
-                // Draw mask
                 if (!seg.mask.empty()) {
                     drawing::draw_segmentation_mask(image, seg.mask, color, maskAlpha);
                 }
 
-                // Draw bounding box and label
                 std::string label = m_class_names[seg.class_id] + ": " +
                     std::to_string(static_cast<int>(seg.conf * 100)) + "%";
                 drawing::draw_bounding_box(image, seg.box, label, color);
             }
         }
 
-        /// @brief Draw only segmentation masks (no boxes)
         void DrawMasksOnly(
             cv::Mat& image,
             std::vector<Segmentation> const& results,
@@ -216,17 +150,12 @@ export namespace yolo::seg {
             }
         }
 
-        /// @brief Get class names
         [[nodiscard]] std::vector<std::string> const& GetClassNames() const { return m_class_names; }
 
-        /// @brief Get class colors
         [[nodiscard]] std::vector<cv::Scalar> const& GetClassColors() const { return m_class_colors; }
 
-        /// @brief Enable or disable class-agnostic NMS (recommended for large vocabularies)
-        /// When true, NMS ignores class IDs and suppresses overlapping boxes across classes.
         void SetAgnosticNMS(bool enable) { m_agnostic_nms = enable; }
 
-        /// @brief Check whether agnostic NMS is enabled
         [[nodiscard]] bool IsAgnosticNMS() const { return m_agnostic_nms; }
 
     protected:
@@ -235,14 +164,10 @@ export namespace yolo::seg {
         bool m_agnostic_nms{ false };
         static constexpr float MASK_THRESHOLD = 0.5f;
 
-        // Pre-allocated buffer for inference (avoids per-frame allocations)
         mutable preprocessing::InferenceBuffer m_buffer;
 
-        // Pre-allocated N*C*H*W buffer reused across BatchSegment() calls
         std::vector<float> m_batch_blob;
 
-        /// @brief Single batched ONNX call plus per-image postprocessing
-        /// Throws Ort::Exception if the model cannot run the requested batch size.
         std::vector<std::vector<Segmentation>> batchSegmentPacked(
             std::vector<cv::Mat> const& images,
             float confThreshold,
@@ -256,8 +181,6 @@ export namespace yolo::seg {
             std::vector<std::vector<Segmentation>> results;
             results.reserve(images.size());
             for (int64_t i = 0; i < batchSize; ++i) {
-                // Zero-copy [1, ...] views (detections and mask prototypes) so the
-                // regular postprocessing runs unchanged
                 std::vector<Ort::Value> itemTensors = sliceOutputBatch(outputTensors, i, batchSize);
                 results.push_back(postprocess(images[static_cast<size_t>(i)].size(), letterboxSize, itemTensors, confThreshold, iouThreshold));
             }
@@ -265,7 +188,6 @@ export namespace yolo::seg {
             return results;
         }
 
-        /// @brief Postprocess segmentation outputs
         std::vector<Segmentation> postprocess(
             cv::Size const& originalSize,
             cv::Size const& letterboxSize,
@@ -283,21 +205,18 @@ export namespace yolo::seg {
             float const* output1 = outputTensors[1].GetTensorData<float>();
 
             auto shape0 = outputTensors[0].GetTensorTypeAndShapeInfo().GetShape();
-            auto shape1 = outputTensors[1].GetTensorTypeAndShapeInfo().GetShape(); // [1, 32, maskH, maskW]
+            auto shape1 = outputTensors[1].GetTensorTypeAndShapeInfo().GetShape();
 
             if (shape1.size() != 4 || shape1[1] != 32) {
                 throw std::runtime_error("Unexpected mask output shape. Expected [1, 32, maskH, maskW]");
             }
 
-            // Detect YOLO26-seg format: [1, num_detections, 38] where dim2 == 38
-            // vs standard format: [1, num_features, num_detections] where dim1 > dim2
             bool const isV26Format = (shape0.size() == 3 && shape0[2] == 38);
 
             if (isV26Format) {
                 return postprocessV26(originalSize, letterboxSize, output0, output1, shape0, shape1, confThreshold);
             }
 
-            // Standard format: [1, 116, num_detections]
             size_t const numFeatures = shape0[1];
             size_t const numDetections = shape0[2];
 
@@ -313,7 +232,6 @@ export namespace yolo::seg {
             int const maskH = static_cast<int>(shape1[2]);
             int const maskW = static_cast<int>(shape1[3]);
 
-            // Load prototype masks
             std::vector<cv::Mat> prototypeMasks;
             prototypeMasks.reserve(32);
             for (int m = 0; m < 32; ++m) {
@@ -321,13 +239,11 @@ export namespace yolo::seg {
                 prototypeMasks.emplace_back(proto.clone());
             }
 
-            // Pre-compute scale and padding for descaling AFTER NMS
             float gain, padW, padH;
             preprocessing::get_scale_pad(originalSize, letterboxSize, gain, padW, padH);
             float const invGain = 1.0f / gain;
 
-            // Process detections in LETTERBOX coordinates with FLOAT precision (NMS applied before descaling)
-            std::vector<cv::Rect2f> letterboxBoxes; // Float boxes in letterbox space for NMS
+            std::vector<cv::Rect2f> letterboxBoxes;
             std::vector<float> confidences;
             std::vector<int> classIds;
             std::vector<std::vector<float>> maskCoeffsList;
@@ -342,7 +258,6 @@ export namespace yolo::seg {
                 float const w = output0[2 * numDetections + i];
                 float const h = output0[3 * numDetections + i];
 
-                // Find max class score
                 int class_id = 0;
                 float maxConf = output0[4 * numDetections + i];
                 for (int c = 1; c < numClasses; ++c) {
@@ -357,7 +272,6 @@ export namespace yolo::seg {
                     continue;
                 }
 
-                // Store box in LETTERBOX coordinates as FLOAT (for precise NMS)
                 cv::Rect2f box(xc - w * 0.5f, yc - h * 0.5f, w, h);
 
                 letterboxBoxes.push_back(box);
@@ -375,8 +289,6 @@ export namespace yolo::seg {
                 return results;
             }
 
-            // Class-agnostic NMS merges overlapping boxes across all classes (for large vocabularies).
-            // Class-aware batched NMS uses per-class offsets to prevent cross-class suppression.
             std::vector<int> nmsIndices;
             if (m_agnostic_nms) {
                 nms::nms_boxes_f(letterboxBoxes, confidences, confThreshold, iouThreshold, nmsIndices);
@@ -396,7 +308,6 @@ export namespace yolo::seg {
             for (int idx : nmsIndices) {
                 Segmentation seg;
 
-                // NOW descale box coordinates from letterbox to original
                 cv::Rect2f const& lbBox = letterboxBoxes[idx];
                 float const left = (lbBox.x - padW) * invGain;
                 float const top = (lbBox.y - padH) * invGain;
@@ -410,17 +321,14 @@ export namespace yolo::seg {
                 seg.conf = confidences[idx];
                 seg.class_id = classIds[idx];
 
-                // Compute mask from prototype masks and coefficients
                 cv::Mat finalMask = cv::Mat::zeros(maskH, maskW, CV_32F);
                 for (int m = 0; m < 32; ++m) {
                     finalMask += maskCoeffsList[idx][m] * prototypeMasks[m];
                 }
 
-                // Apply sigmoid activation
                 cv::exp(-finalMask, finalMask);
                 finalMask = 1.0 / (1.0 + finalMask);
 
-                // Crop to letterbox area
                 int x1 = static_cast<int>(std::round((padW - 0.1f) * maskScaleX));
                 int y1 = static_cast<int>(std::round((padH - 0.1f) * maskScaleY));
                 int x2 = static_cast<int>(std::round((letterboxSize.width - padW + 0.1f) * maskScaleX));
@@ -437,16 +345,13 @@ export namespace yolo::seg {
 
                 cv::Mat croppedMask = finalMask(cv::Rect(x1, y1, x2 - x1, y2 - y1)).clone();
 
-                // Resize to original image size
                 cv::Mat resizedMask;
                 cv::resize(croppedMask, resizedMask, originalSize, 0, 0, cv::INTER_LINEAR);
 
-                // Threshold and convert to binary
                 cv::Mat binaryMask;
                 cv::threshold(resizedMask, binaryMask, MASK_THRESHOLD, 255.0, cv::THRESH_BINARY);
                 binaryMask.convertTo(binaryMask, CV_8U);
 
-                // Crop to bounding box
                 cv::Mat finalBinaryMask = cv::Mat::zeros(originalSize, CV_8U);
                 cv::Rect roi(seg.box.x, seg.box.y, seg.box.width, seg.box.height);
                 roi &= cv::Rect(0, 0, binaryMask.cols, binaryMask.rows);
@@ -461,8 +366,6 @@ export namespace yolo::seg {
             return results;
         }
 
-        /// @brief Postprocess YOLO26-seg format outputs (end-to-end, no NMS needed)
-        /// Output0 shape: [1, num_detections, 38] where 38 = 4 (x1,y1,x2,y2) + 1 (conf) + 1 (class_id) + 32 (mask_coeffs)
         std::vector<Segmentation> postprocessV26(
             cv::Size const& originalSize,
             cv::Size const& letterboxSize,
@@ -475,7 +378,7 @@ export namespace yolo::seg {
             std::vector<Segmentation> results;
 
             size_t const numDetections = shape0[1];
-            size_t const numFeaturesPerDet = shape0[2]; // Should be 38
+            size_t const numFeaturesPerDet = shape0[2];
 
             if (numDetections == 0 || numFeaturesPerDet != 38) {
                 return results;
@@ -484,7 +387,6 @@ export namespace yolo::seg {
             int const maskH = static_cast<int>(shape1[2]);
             int const maskW = static_cast<int>(shape1[3]);
 
-            // Load prototype masks
             std::vector<cv::Mat> prototypeMasks;
             prototypeMasks.reserve(32);
             for (int m = 0; m < 32; ++m) {
@@ -492,7 +394,6 @@ export namespace yolo::seg {
                 prototypeMasks.emplace_back(proto.clone());
             }
 
-            // Pre-compute scale and padding
             float gain, padW, padH;
             preprocessing::get_scale_pad(originalSize, letterboxSize, gain, padW, padH);
             float const invGain = 1.0f / gain;
@@ -505,7 +406,6 @@ export namespace yolo::seg {
             for (size_t i = 0; i < numDetections; ++i) {
                 float const* det = output0 + i * numFeaturesPerDet;
 
-                // V26 format: [x1, y1, x2, y2, conf, class_id, mask_coeffs(32)]
                 float const x1_lb = det[0];
                 float const y1_lb = det[1];
                 float const x2_lb = det[2];
@@ -517,7 +417,6 @@ export namespace yolo::seg {
                     continue;
                 }
 
-                // Descale from letterbox to original coordinates
                 float const x1 = (x1_lb - padW) * invGain;
                 float const y1 = (y1_lb - padH) * invGain;
                 float const x2 = (x2_lb - padW) * invGain;
@@ -531,23 +430,19 @@ export namespace yolo::seg {
                 seg.conf = conf;
                 seg.class_id = class_id;
 
-                // Extract mask coefficients
                 std::vector<float> maskCoeffs(32);
                 for (int m = 0; m < 32; ++m) {
                     maskCoeffs[m] = det[6 + m];
                 }
 
-                // Compute mask from prototype masks and coefficients
                 cv::Mat finalMask = cv::Mat::zeros(maskH, maskW, CV_32F);
                 for (int m = 0; m < 32; ++m) {
                     finalMask += maskCoeffs[m] * prototypeMasks[m];
                 }
 
-                // Apply sigmoid activation
                 cv::exp(-finalMask, finalMask);
                 finalMask = 1.0 / (1.0 + finalMask);
 
-                // Crop to letterbox area
                 int mx1 = static_cast<int>(std::round((padW - 0.1f) * maskScaleX));
                 int my1 = static_cast<int>(std::round((padH - 0.1f) * maskScaleY));
                 int mx2 = static_cast<int>(std::round((letterboxSize.width - padW + 0.1f) * maskScaleX));
@@ -564,16 +459,13 @@ export namespace yolo::seg {
 
                 cv::Mat croppedMask = finalMask(cv::Rect(mx1, my1, mx2 - mx1, my2 - my1)).clone();
 
-                // Resize to original image size
                 cv::Mat resizedMask;
                 cv::resize(croppedMask, resizedMask, originalSize, 0, 0, cv::INTER_LINEAR);
 
-                // Threshold and convert to binary
                 cv::Mat binaryMask;
                 cv::threshold(resizedMask, binaryMask, MASK_THRESHOLD, 255.0, cv::THRESH_BINARY);
                 binaryMask.convertTo(binaryMask, CV_8U);
 
-                // Crop to bounding box
                 cv::Mat finalBinaryMask = cv::Mat::zeros(originalSize, CV_8U);
                 cv::Rect roi(seg.box.x, seg.box.y, seg.box.width, seg.box.height);
                 roi &= cv::Rect(0, 0, binaryMask.cols, binaryMask.rows);
@@ -589,4 +481,4 @@ export namespace yolo::seg {
         }
     };
 
-} // namespace yolo::seg
+}

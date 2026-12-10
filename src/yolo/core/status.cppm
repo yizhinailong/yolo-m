@@ -114,4 +114,4 @@ export namespace yolo {
     template <typename T>
     using Result = std::expected<T, Status>;
 
-} // namespace yolo
+}

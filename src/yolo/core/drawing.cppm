@@ -8,45 +8,24 @@ import std;
 import mcpplibs.mwrap.opencv;
 import yolo.core.types;
 
-// ============================================================================
-// YOLO Drawing Utilities
-// ============================================================================
-// Visualization functions for detection results including bounding boxes,
-// labels, masks, and pose skeletons.
-//
-// Author: YOLOs-CPP Team, https://github.com/Geekgineer/YOLOs-CPP
-// ============================================================================
-
 export namespace yolo::drawing {
 
-    // ============================================================================
-    // Color Generation
-    // ============================================================================
-
-    /// @brief Generate consistent random colors for each class
-    /// @param classNames Vector of class names
-    /// @param seed Random seed for reproducibility
-    /// @return Vector of BGR colors
     std::vector<cv::Scalar> generate_colors(
         std::vector<std::string> const& classNames,
         int seed = 42)
     {
-        // Static cache to avoid regenerating colors
         static std::unordered_map<size_t, std::vector<cv::Scalar>> colorCache;
 
-        // Compute hash key from class names
         size_t hashKey = 0;
         for (auto const& name : classNames) {
             hashKey ^= std::hash<std::string>{}(name) + 0x9e3779b9 + (hashKey << 6) + (hashKey >> 2);
         }
 
-        // Check cache
         auto it = colorCache.find(hashKey);
         if (it != colorCache.end()) {
             return it->second;
         }
 
-        // Generate colors
         std::vector<cv::Scalar> colors;
         colors.reserve(classNames.size());
 
@@ -61,45 +40,33 @@ export namespace yolo::drawing {
         return colors;
     }
 
-    /// @brief Get the Ultralytics pose palette colors
-    /// @return Vector of BGR colors for pose visualization
     std::vector<cv::Scalar> const& get_pose_palette()
     {
         static std::vector<cv::Scalar> const palette = {
-            cv::Scalar(0, 128, 255),   // 0
-            cv::Scalar(51, 153, 255),  // 1
-            cv::Scalar(102, 178, 255), // 2
-            cv::Scalar(0, 230, 230),   // 3
-            cv::Scalar(255, 153, 255), // 4
-            cv::Scalar(255, 204, 153), // 5
-            cv::Scalar(255, 102, 255), // 6
-            cv::Scalar(255, 51, 255),  // 7
-            cv::Scalar(255, 178, 102), // 8
-            cv::Scalar(255, 153, 51),  // 9
-            cv::Scalar(153, 153, 255), // 10
-            cv::Scalar(102, 102, 255), // 11
-            cv::Scalar(51, 51, 255),   // 12
-            cv::Scalar(153, 255, 153), // 13
-            cv::Scalar(102, 255, 102), // 14
-            cv::Scalar(51, 255, 51),   // 15
-            cv::Scalar(0, 255, 0),     // 16
-            cv::Scalar(255, 0, 0),     // 17
-            cv::Scalar(0, 0, 255),     // 18
-            cv::Scalar(255, 255, 255)  // 19
+            cv::Scalar(0, 128, 255),
+            cv::Scalar(51, 153, 255),
+            cv::Scalar(102, 178, 255),
+            cv::Scalar(0, 230, 230),
+            cv::Scalar(255, 153, 255),
+            cv::Scalar(255, 204, 153),
+            cv::Scalar(255, 102, 255),
+            cv::Scalar(255, 51, 255),
+            cv::Scalar(255, 178, 102),
+            cv::Scalar(255, 153, 51),
+            cv::Scalar(153, 153, 255),
+            cv::Scalar(102, 102, 255),
+            cv::Scalar(51, 51, 255),
+            cv::Scalar(153, 255, 153),
+            cv::Scalar(102, 255, 102),
+            cv::Scalar(51, 255, 51),
+            cv::Scalar(0, 255, 0),
+            cv::Scalar(255, 0, 0),
+            cv::Scalar(0, 0, 255),
+            cv::Scalar(255, 255, 255)
         };
         return palette;
     }
 
-    // ============================================================================
-    // Bounding Box Drawing
-    // ============================================================================
-
-    /// @brief Draw a single bounding box with label on an image
-    /// @param image Image to draw on
-    /// @param box Bounding box
-    /// @param label Text label
-    /// @param color Box color
-    /// @param thickness Line thickness
     void draw_bounding_box(
         cv::Mat& image,
         BoundingBox const& box,
@@ -107,10 +74,8 @@ export namespace yolo::drawing {
         cv::Scalar const& color,
         int thickness = 2)
     {
-        // Draw rectangle
         cv::rectangle(image, cv::Point(box.x, box.y), cv::Point(box.x + box.width, box.y + box.height), color, thickness, cv::LINE_AA);
 
-        // Draw label background and text
         if (!label.empty()) {
             int fontFace = cv::FONT_HERSHEY_SIMPLEX;
             double fontScale = std::min(image.rows, image.cols) * 0.0008;
@@ -129,12 +94,6 @@ export namespace yolo::drawing {
         }
     }
 
-    /// @brief Draw a bounding box with semi-transparent mask fill
-    /// @param image Image to draw on
-    /// @param box Bounding box
-    /// @param label Text label
-    /// @param color Box color
-    /// @param maskAlpha Transparency of the mask fill (0-1)
     void draw_bounding_box_with_mask(
         cv::Mat& image,
         BoundingBox const& box,
@@ -142,25 +101,13 @@ export namespace yolo::drawing {
         cv::Scalar const& color,
         float maskAlpha = 0.4f)
     {
-        // Draw semi-transparent fill
         cv::Mat overlay = image.clone();
         cv::rectangle(overlay, cv::Rect(box.x, box.y, box.width, box.height), color, cv::FILLED);
         cv::addWeighted(overlay, maskAlpha, image, 1.0f - maskAlpha, 0, image);
 
-        // Draw box border and label
         draw_bounding_box(image, box, label, color, 2);
     }
 
-    // ============================================================================
-    // Oriented Bounding Box Drawing
-    // ============================================================================
-
-    /// @brief Draw an oriented bounding box on an image
-    /// @param image Image to draw on
-    /// @param obb Oriented bounding box
-    /// @param label Text label
-    /// @param color Box color
-    /// @param thickness Line thickness
     void draw_oriented_bounding_box(
         cv::Mat& image,
         OrientedBoundingBox const& obb,
@@ -168,13 +115,11 @@ export namespace yolo::drawing {
         cv::Scalar const& color,
         int thickness = 2)
     {
-        // Create rotated rectangle
         cv::RotatedRect rotatedRect(
             cv::Point2f(obb.x, obb.y),
             cv::Size2f(obb.width, obb.height),
             obb.angle * 180.0f / static_cast<float>(CV_PI));
 
-        // Get vertices and draw
         cv::Point2f vertices[4];
         rotatedRect.points(vertices);
 
@@ -182,7 +127,6 @@ export namespace yolo::drawing {
             cv::line(image, vertices[i], vertices[(i + 1) % 4], color, thickness, cv::LINE_AA);
         }
 
-        // Draw label
         if (!label.empty()) {
             int fontFace = cv::FONT_HERSHEY_DUPLEX;
             double fontScale = 0.5;
@@ -203,17 +147,6 @@ export namespace yolo::drawing {
         }
     }
 
-    // ============================================================================
-    // Pose Drawing
-    // ============================================================================
-
-    /// @brief Draw pose keypoints and skeleton on an image
-    /// @param image Image to draw on
-    /// @param keypoints Vector of keypoints
-    /// @param skeleton Skeleton connections
-    /// @param kptRadius Keypoint circle radius
-    /// @param kptThreshold Minimum confidence to draw keypoint
-    /// @param lineThickness Skeleton line thickness
     void draw_pose_skeleton(
         cv::Mat& image,
         std::vector<KeyPoint> const& keypoints,
@@ -224,16 +157,12 @@ export namespace yolo::drawing {
     {
         auto const& palette = get_pose_palette();
 
-        // Keypoint color indices (for 17 COCO keypoints)
         static std::vector<int> const kptColorIndices = { 16, 16, 16, 16, 16, 0, 0, 0, 0, 0, 0, 9, 9, 9, 9, 9, 9 };
-        // Limb color indices
         static std::vector<int> const limbColorIndices = { 9, 9, 9, 9, 7, 7, 7, 0, 0, 0, 0, 0, 16, 16, 16, 16, 16, 16 };
 
-        // Prepare keypoint positions
         std::vector<cv::Point> kptPoints(keypoints.size(), cv::Point(-1, -1));
         std::vector<bool> valid(keypoints.size(), false);
 
-        // Draw keypoints
         for (size_t i = 0; i < keypoints.size(); ++i) {
             if (keypoints[i].confidence >= kptThreshold) {
                 int x = static_cast<int>(std::round(keypoints[i].x));
@@ -246,7 +175,6 @@ export namespace yolo::drawing {
             }
         }
 
-        // Draw skeleton
         for (size_t j = 0; j < skeleton.size(); ++j) {
             int src = skeleton[j].first;
             int dst = skeleton[j].second;
@@ -260,15 +188,6 @@ export namespace yolo::drawing {
         }
     }
 
-    // ============================================================================
-    // Segmentation Mask Drawing
-    // ============================================================================
-
-    /// @brief Draw a segmentation mask on an image
-    /// @param image Image to draw on
-    /// @param mask Binary mask (CV_8UC1)
-    /// @param color Mask color
-    /// @param alpha Mask transparency (0-1)
     void draw_segmentation_mask(
         cv::Mat& image,
         cv::Mat const& mask,
@@ -296,29 +215,18 @@ export namespace yolo::drawing {
         cv::addWeighted(image, 1.0, coloredMask, alpha, 0, image);
     }
 
-    // ============================================================================
-    // Depth Visualization
-    // ============================================================================
-
-    /// @brief Colormap for depth visualization
-    /// @note Ultralytics also offers "spectral" (matplotlib Spectral_r). It has no OpenCV
-    ///       equivalent and would need a hand-embedded 256x3 LUT, so it is not supported.
     enum class DepthColormap {
-        Jet, ///< Ultralytics default
+        Jet,
         Inferno
     };
 
-    /// @brief How depth values are mapped onto the colormap range
     enum class DepthNorm {
-        Disparity, ///< Normalize 1/depth between the 2nd and 98th percentile (Ultralytics default)
-        Metric     ///< Normalize depth linearly between its min and max
+        Disparity,
+        Metric
     };
 
     namespace detail {
 
-        /// @brief numpy.percentile with linear interpolation, over a mutable pool
-        /// @param pool Values to summarize; partially reordered in place
-        /// @param q Percentile in [0, 100]
         float percentile_in_place(std::vector<float>& pool, double q)
         {
             if (pool.empty()) {
@@ -339,22 +247,12 @@ export namespace yolo::drawing {
                 return static_cast<float>(loVal);
             }
 
-            // The hi-th element is now somewhere in [lo, end); the smallest of that tail.
             double const hiVal = *std::min_element(pool.begin() + static_cast<std::ptrdiff_t>(lo) + 1, pool.end());
             return static_cast<float>(loVal * (1.0 - frac) + hiVal * frac);
         }
 
-    } // namespace detail
+    }
 
-    /// @brief Colorize a metric depth map
-    /// @param depth Depth in meters (CV_32FC1); values <= 0 are treated as invalid
-    /// @param cmap Colormap to apply
-    /// @param mode Disparity or metric normalization
-    /// @param vmin Lower bound of the colour range; NaN derives it as Ultralytics does
-    /// @param vmax Upper bound of the colour range; NaN derives it as Ultralytics does
-    /// @return BGR CV_8UC3 image at @p depth's size, invalid pixels black
-    /// @note Port of ultralytics.utils.plotting.colorize_depth(). Pass explicit bounds for
-    ///       video: per-frame percentiles make the overlay flicker between frames.
     cv::Mat colorize_depth(
         cv::Mat const& depth,
         DepthColormap cmap = DepthColormap::Jet,
@@ -367,7 +265,6 @@ export namespace yolo::drawing {
         int const rows = depth.rows;
         int const cols = depth.cols;
 
-        // Build the normalization source: disparity (1/d) or metric depth, 0 where invalid
         cv::Mat values(rows, cols, CV_32FC1, cv::Scalar(0.0f));
         std::vector<float> pool;
         pool.reserve(static_cast<size_t>(rows) * cols);
@@ -409,7 +306,6 @@ export namespace yolo::drawing {
             hi = lo + 1e-6f;
         }
 
-        // numpy does (dn * 255).astype(uint8), which truncates rather than rounds
         cv::Mat indices(rows, cols, CV_8UC1);
         float const span = hi - lo;
         for (int y = 0; y < rows; ++y) {
@@ -425,7 +321,6 @@ export namespace yolo::drawing {
         cv::Mat colored;
         cv::applyColorMap(indices, colored, (cmap == DepthColormap::Inferno) ? cv::COLORMAP_INFERNO : cv::COLORMAP_JET);
 
-        // Invalid pixels are black, not whatever the colormap maps index 0 to
         for (int y = 0; y < rows; ++y) {
             float const* dRow = depth.ptr<float>(y);
             cv::Vec3b* cRow = colored.ptr<cv::Vec3b>(y);
@@ -439,15 +334,6 @@ export namespace yolo::drawing {
         return colored;
     }
 
-    /// @brief Blend a colorized depth map over an image
-    /// @param image Image to draw on, modified in place (CV_8UC3)
-    /// @param depth Depth in meters (CV_32FC1); resized to @p image if sizes differ
-    /// @param alpha Blend factor for the heatmap
-    /// @param cmap Colormap to apply
-    /// @param mode Disparity or metric normalization
-    /// @param vmin Lower bound of the colour range; NaN derives it
-    /// @param vmax Upper bound of the colour range; NaN derives it
-    /// @note Port of ultralytics.utils.plotting.Annotator.depth_map().
     void draw_depth_map(
         cv::Mat& image,
         cv::Mat const& depth,
@@ -469,4 +355,4 @@ export namespace yolo::drawing {
         cv::addWeighted(image, 1.0 - alpha, heat, alpha, 0.0, image);
     }
 
-} // namespace yolo::drawing
+}

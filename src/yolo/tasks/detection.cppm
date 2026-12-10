@@ -15,26 +15,12 @@ import yolo.core.nms;
 import yolo.core.drawing;
 import yolo.core.session;
 
-// ============================================================================
-// YOLO Object Detection
-// ============================================================================
-// Object detection using YOLO models with support for multiple versions
-// (v7, v8, v10, v11, NAS) through runtime auto-detection or explicit selection.
-//
-// Author: YOLOs-CPP Team, https://github.com/Geekgineer/YOLOs-CPP
-// ============================================================================
-
 export namespace yolo::det {
 
-    // ============================================================================
-    // Detection Result Structure
-    // ============================================================================
-
-    /// @brief Detection result containing bounding box, confidence, and class ID
     struct Detection {
-        BoundingBox box;    ///< Axis-aligned bounding box
-        float conf{ 0.0f }; ///< Confidence score
-        int class_id{ -1 }; ///< Class ID
+        BoundingBox box;
+        float conf{ 0.0f };
+        int class_id{ -1 };
 
         Detection() = default;
 
@@ -42,18 +28,8 @@ export namespace yolo::det {
             : box(box_), conf(conf_), class_id(classId_) {}
     };
 
-    // ============================================================================
-    // YOLODetector Base Class
-    // ============================================================================
-
-    /// @brief Base YOLO detector with runtime version auto-detection
     class YOLODetector : public OrtSessionBase {
     public:
-        /// @brief Constructor
-        /// @param modelPath Path to the ONNX model file
-        /// @param labelsPath Path to the class names file
-        /// @param useGPU Whether to use GPU for inference
-        /// @param version YOLO version (Auto for runtime detection)
         YOLODetector(
             std::string const& modelPath,
             std::string const& labelsPath,
@@ -69,19 +45,9 @@ export namespace yolo::det {
             m_class_names = std::move(*classNames);
             m_class_colors = drawing::generate_colors(m_class_names);
 
-            // Pre-allocate inference buffer
             m_buffer.EnsureCapacity(m_input_shape.height, m_input_shape.width, m_input_channels);
         }
 
-        /// @brief Constructor loading the model from memory instead of a file
-        /// @param modelData Pointer to the serialized ONNX model bytes
-        /// @param modelSize Size of the buffer in bytes
-        /// @param classNames Class names in class-id order; when empty, the
-        ///        Ultralytics `names` entry from the ONNX metadata is used
-        /// @param useGPU Whether to use GPU for inference
-        /// @param version YOLO version (Auto for runtime detection)
-        /// @note ONNX Runtime copies the buffer during session creation, so
-        ///       @p modelData may be freed once the constructor returns.
         YOLODetector(
             void const* modelData,
             size_t modelSize,
@@ -94,56 +60,32 @@ export namespace yolo::det {
             m_class_names = classNames.empty() ? GetExportedClassNamesFromMetadata() : classNames;
             m_class_colors = drawing::generate_colors(m_class_names);
 
-            // Pre-allocate inference buffer
             m_buffer.EnsureCapacity(m_input_shape.height, m_input_shape.width, m_input_channels);
         }
 
         virtual ~YOLODetector() = default;
 
-        /// @brief Run detection on an image (optimized with buffer reuse)
-        /// @param image Input image (BGR format)
-        /// @param confThreshold Confidence threshold
-        /// @param iouThreshold IoU threshold for NMS
-        /// @return Vector of detections
         virtual std::vector<Detection> Detect(
             cv::Mat const& image,
             float confThreshold = 0.4f,
             float iouThreshold = 0.45f)
         {
-            // Optimized preprocessing with buffer reuse
             cv::Size actualSize;
             preprocessing::letter_box_to_blob(image, m_buffer, m_input_channels, m_input_shape, actualSize, m_is_dynamic_input_shape);
 
-            // Create input tensor (uses pre-allocated blob)
             std::vector<int64_t> inputTensorShape = { 1, static_cast<int64_t>(m_input_channels), actualSize.height, actualSize.width };
             Ort::Value inputTensor = createInputTensor(m_buffer.blob.data(), inputTensorShape);
 
-            // Run inference
             std::vector<Ort::Value> outputTensors = runInference(inputTensor);
 
-            // Determine version if auto
             YOLOVersion effectiveVersion = m_version;
             if (effectiveVersion == YOLOVersion::Auto) {
                 effectiveVersion = detectVersion(outputTensors);
             }
 
-            // Postprocess based on version
             return postprocess(image.size(), actualSize, outputTensors, effectiveVersion, confThreshold, iouThreshold);
         }
 
-        /// @brief Run detection on several images with a single ONNX Runtime call
-        /// @param images Input images (BGR format)
-        /// @param confThreshold Confidence threshold
-        /// @param iouThreshold IoU threshold for NMS
-        /// @return One detection vector per input image, in input order
-        /// @note Packs the batch into one N*C*H*W tensor when the model accepts the
-        ///       batch size (dynamic batch dimension, or a fixed one that matches
-        ///       images.size()), which is what improves GPU throughput. Otherwise it
-        ///       falls back to calling Detect() per image, so the results are always
-        ///       produced regardless of how the model was exported.
-        /// @note Batched runs letterbox every image to the model input shape, so a
-        ///       dynamic-input-shape model can return slightly different boxes than
-        ///       Detect(), which picks a per-image stride-aligned shape.
         virtual std::vector<std::vector<Detection>> BatchDetect(
             std::vector<cv::Mat> const& images,
             float confThreshold = 0.4f,
@@ -158,8 +100,6 @@ export namespace yolo::det {
                 try {
                     return batchDetectPacked(images, confThreshold, iouThreshold);
                 } catch (Ort::Exception const&) {
-                    // Some exports declare a dynamic batch dimension the graph cannot
-                    // actually run (hard-coded Reshape targets, for instance).
                 }
             }
 
@@ -170,9 +110,6 @@ export namespace yolo::det {
             return results;
         }
 
-        /// @brief Draw detections on an image
-        /// @param image Image to draw on
-        /// @param detections Vector of detections
         void DrawDetections(cv::Mat& image, std::vector<Detection> const& detections) const
         {
             for (auto const& det : detections) {
@@ -185,7 +122,6 @@ export namespace yolo::det {
             }
         }
 
-        /// @brief Draw detections with semi-transparent mask fill
         void DrawDetectionsWithMask(
             cv::Mat& image,
             std::vector<Detection> const& detections,
@@ -201,17 +137,12 @@ export namespace yolo::det {
             }
         }
 
-        /// @brief Get class names
         [[nodiscard]] std::vector<std::string> const& GetClassNames() const { return m_class_names; }
 
-        /// @brief Get class colors
         [[nodiscard]] std::vector<cv::Scalar> const& GetClassColors() const { return m_class_colors; }
 
-        /// @brief Enable or disable class-agnostic NMS (recommended for large vocabularies)
-        /// When true, NMS ignores class IDs and suppresses overlapping boxes across classes.
         void SetAgnosticNMS(bool enable) { m_agnostic_nms = enable; }
 
-        /// @brief Check whether agnostic NMS is enabled
         [[nodiscard]] bool IsAgnosticNMS() const { return m_agnostic_nms; }
 
     protected:
@@ -220,14 +151,10 @@ export namespace yolo::det {
         std::vector<std::string> m_class_names;
         std::vector<cv::Scalar> m_class_colors;
 
-        // Pre-allocated buffer for inference (avoids per-frame allocations)
         mutable preprocessing::InferenceBuffer m_buffer;
 
-        // Pre-allocated N*C*H*W buffer reused across BatchDetect() calls
         std::vector<float> m_batch_blob;
 
-        /// @brief Single batched ONNX call plus per-image postprocessing
-        /// Throws Ort::Exception if the model cannot run the requested batch size.
         std::vector<std::vector<Detection>> batchDetectPacked(
             std::vector<cv::Mat> const& images,
             float confThreshold,
@@ -238,7 +165,6 @@ export namespace yolo::det {
             cv::Size letterboxSize;
             std::vector<Ort::Value> outputTensors = runBatchInference(images, m_batch_blob, letterboxSize);
 
-            // Determine version once from the batched output shape
             YOLOVersion effectiveVersion = m_version;
             if (effectiveVersion == YOLOVersion::Auto) {
                 effectiveVersion = detectVersion(outputTensors);
@@ -247,7 +173,6 @@ export namespace yolo::det {
             std::vector<std::vector<Detection>> results;
             results.reserve(images.size());
             for (int64_t i = 0; i < batchSize; ++i) {
-                // Zero-copy [1, ...] views so the regular postprocessing runs unchanged
                 std::vector<Ort::Value> itemTensors = sliceOutputBatch(outputTensors, i, batchSize);
                 results.push_back(postprocess(images[static_cast<size_t>(i)].size(), letterboxSize, itemTensors, effectiveVersion, confThreshold, iouThreshold));
             }
@@ -255,14 +180,12 @@ export namespace yolo::det {
             return results;
         }
 
-        /// @brief Detect YOLO version from output tensors
         YOLOVersion detectVersion(std::vector<Ort::Value> const& outputTensors)
         {
             std::vector<int64_t> const outputShape = outputTensors[0].GetTensorTypeAndShapeInfo().GetShape();
             return version::detect_from_output_shape(outputShape, outputTensors.size());
         }
 
-        /// @brief Postprocess based on detected version
         virtual std::vector<Detection> postprocess(
             cv::Size const& originalSize,
             cv::Size const& resizedShape,
@@ -284,8 +207,6 @@ export namespace yolo::det {
             }
         }
 
-        /// @brief Standard postprocess for YOLOv8/v11 format [batch, features, boxes]
-        /// Optimized: single box storage with batched NMS
         virtual std::vector<Detection> postprocessStandard(
             cv::Size const& originalSize,
             cv::Size const& resizedShape,
@@ -309,7 +230,6 @@ export namespace yolo::det {
                 return detections;
             }
 
-            // Pre-compute scale and padding once
             float scale, padX, padY;
             preprocessing::get_scale_pad(originalSize, resizedShape, scale, padX, padY);
             float const invScale = 1.0f / scale;
@@ -317,19 +237,16 @@ export namespace yolo::det {
             std::vector<BoundingBox> boxes;
             std::vector<float> confs;
             std::vector<int> classIds;
-            boxes.reserve(256); // Reasonable initial capacity
+            boxes.reserve(256);
             confs.reserve(256);
             classIds.reserve(256);
 
             for (size_t d = 0; d < numDetections; ++d) {
-                // Quick reject: check if any class score could exceed threshold
-                // by checking box coordinates are valid first
                 float const centerX = rawOutput[0 * numDetections + d];
                 float const centerY = rawOutput[1 * numDetections + d];
                 float const width = rawOutput[2 * numDetections + d];
                 float const height = rawOutput[3 * numDetections + d];
 
-                // Find max class score
                 int class_id = 0;
                 float maxScore = rawOutput[4 * numDetections + d];
                 for (int c = 1; c < numClasses; ++c) {
@@ -341,13 +258,11 @@ export namespace yolo::det {
                 }
 
                 if (maxScore > confThreshold) {
-                    // Convert center to corner and descale in one step
                     float const left = (centerX - width * 0.5f - padX) * invScale;
                     float const top = (centerY - height * 0.5f - padY) * invScale;
                     float const w = width * invScale;
                     float const h = height * invScale;
 
-                    // Clip to image bounds
                     BoundingBox box;
                     box.x = utils::clamp(static_cast<int>(left), 0, originalSize.width - 1);
                     box.y = utils::clamp(static_cast<int>(top), 0, originalSize.height - 1);
@@ -360,8 +275,6 @@ export namespace yolo::det {
                 }
             }
 
-            // Class-agnostic NMS merges overlapping boxes across all classes (for large vocabularies).
-            // Class-aware batched NMS uses per-class offsets to prevent cross-class suppression.
             std::vector<int> indices;
             if (m_agnostic_nms) {
                 nms::nms_boxes(boxes, confs, confThreshold, iouThreshold, indices);
@@ -377,7 +290,6 @@ export namespace yolo::det {
             return detections;
         }
 
-        /// @brief Postprocess for YOLOv7 format [batch, boxes, features]
         virtual std::vector<Detection> postprocessV7(
             cv::Size const& originalSize,
             cv::Size const& resizedShape,
@@ -401,7 +313,6 @@ export namespace yolo::det {
                 return detections;
             }
 
-            // Pre-compute scale and padding
             float scale, padX, padY;
             preprocessing::get_scale_pad(originalSize, resizedShape, scale, padX, padY);
             float const invScale = 1.0f / scale;
@@ -434,7 +345,6 @@ export namespace yolo::det {
                     }
                 }
 
-                // Convert and descale in one step
                 float const left = (centerX - width * 0.5f - padX) * invScale;
                 float const top = (centerY - height * 0.5f - padY) * invScale;
 
@@ -460,13 +370,12 @@ export namespace yolo::det {
             return detections;
         }
 
-        /// @brief Postprocess for YOLOv10 format [batch, boxes, 6] (end-to-end, no NMS needed)
         virtual std::vector<Detection> postprocessV10(
             cv::Size const& originalSize,
             cv::Size const& resizedShape,
             std::vector<Ort::Value> const& outputTensors,
             float confThreshold,
-            float /*iouThreshold*/)
+            float)
         {
             std::vector<Detection> detections;
             float const* rawOutput = outputTensors[0].GetTensorData<float>();
@@ -474,7 +383,6 @@ export namespace yolo::det {
 
             int const numDetections = static_cast<int>(outputShape[1]);
 
-            // Pre-compute scale and padding
             float scale, padX, padY;
             preprocessing::get_scale_pad(originalSize, resizedShape, scale, padX, padY);
             float const invScale = 1.0f / scale;
@@ -505,7 +413,6 @@ export namespace yolo::det {
             return detections;
         }
 
-        /// @brief Postprocess for YOLO-NAS format (two outputs: boxes and scores)
         virtual std::vector<Detection> postprocessNAS(
             cv::Size const& originalSize,
             cv::Size const& resizedShape,
@@ -527,7 +434,6 @@ export namespace yolo::det {
             int const numDetections = static_cast<int>(boxShape[1]);
             int const numClasses = static_cast<int>(scoreShape[2]);
 
-            // Pre-compute scale and padding
             float scale, padX, padY;
             preprocessing::get_scale_pad(originalSize, resizedShape, scale, padX, padY);
             float const invScale = 1.0f / scale;
@@ -540,7 +446,6 @@ export namespace yolo::det {
             classIds.reserve(256);
 
             for (int i = 0; i < numDetections; ++i) {
-                // Find max class first (allows early continue if below threshold)
                 int class_id = 0;
                 float maxScore = scoreOutput[i * numClasses];
                 for (int c = 1; c < numClasses; ++c) {
@@ -583,11 +488,6 @@ export namespace yolo::det {
         }
     };
 
-    // ============================================================================
-    // Version-Specific Detector Subclasses
-    // ============================================================================
-
-    /// @brief YOLOv7 detector (forces V7 postprocessing)
     class YOLOv7Detector : public YOLODetector {
     public:
         YOLOv7Detector(
@@ -604,7 +504,6 @@ export namespace yolo::det {
             : YOLODetector(modelData, modelSize, classNames, useGPU, YOLOVersion::V7) {}
     };
 
-    /// @brief YOLOv8 detector (forces standard postprocessing)
     class YOLOv8Detector : public YOLODetector {
     public:
         YOLOv8Detector(
@@ -621,7 +520,6 @@ export namespace yolo::det {
             : YOLODetector(modelData, modelSize, classNames, useGPU, YOLOVersion::V8) {}
     };
 
-    /// @brief YOLOv10 detector (forces V10 end-to-end postprocessing)
     class YOLOv10Detector : public YOLODetector {
     public:
         YOLOv10Detector(
@@ -638,7 +536,6 @@ export namespace yolo::det {
             : YOLODetector(modelData, modelSize, classNames, useGPU, YOLOVersion::V10) {}
     };
 
-    /// @brief YOLOv11 detector (forces standard postprocessing)
     class YOLOv11Detector : public YOLODetector {
     public:
         YOLOv11Detector(
@@ -655,7 +552,6 @@ export namespace yolo::det {
             : YOLODetector(modelData, modelSize, classNames, useGPU, YOLOVersion::V11) {}
     };
 
-    /// @brief YOLO-NAS detector (forces NAS postprocessing)
     class YOLONASDetector : public YOLODetector {
     public:
         YOLONASDetector(
@@ -672,7 +568,6 @@ export namespace yolo::det {
             : YOLODetector(modelData, modelSize, classNames, useGPU, YOLOVersion::NAS) {}
     };
 
-    /// @brief YOLOv26 detector (forces V26 end-to-end postprocessing)
     class YOLO26Detector : public YOLODetector {
     public:
         YOLO26Detector(
@@ -689,16 +584,6 @@ export namespace yolo::det {
             : YOLODetector(modelData, modelSize, classNames, useGPU, YOLOVersion::V26) {}
     };
 
-    // ============================================================================
-    // Factory Function
-    // ============================================================================
-
-    /// @brief Create a detector with explicit version selection
-    /// @param modelPath Path to the ONNX model
-    /// @param labelsPath Path to the class names file
-    /// @param version YOLO version (Auto for runtime detection)
-    /// @param useGPU Whether to use GPU
-    /// @return Unique pointer to detector
     std::unique_ptr<YOLODetector> create_detector(
         std::string const& modelPath,
         std::string const& labelsPath,
@@ -723,13 +608,6 @@ export namespace yolo::det {
         }
     }
 
-    /// @brief Create a detector from a model held in memory
-    /// @param modelData Pointer to the serialized ONNX model bytes
-    /// @param modelSize Size of the buffer in bytes
-    /// @param classNames Class names in class-id order (empty = read ONNX metadata)
-    /// @param version YOLO version (Auto for runtime detection)
-    /// @param useGPU Whether to use GPU
-    /// @return Unique pointer to detector
     std::unique_ptr<YOLODetector> create_detector_from_memory(
         void const* modelData,
         size_t modelSize,
@@ -755,4 +633,4 @@ export namespace yolo::det {
         }
     }
 
-} // namespace yolo::det
+}

@@ -3,14 +3,11 @@ export module yolo.core.onnx_metadata;
 import std;
 import mcpplibs.mwrap.onnxruntime;
 
-// Parse Ultralytics ONNX custom metadata "names" (Python dict string).
-
 export namespace yolo::onnxmeta {
 
     std::vector<std::string> parse_ultralytics_names_metadata(std::string const& raw)
     {
         std::vector<std::pair<int, std::string>> pairs;
-        // e.g. {0: 'person', 1: 'car', ...}
         std::regex re(R"((\d+)\s*:\s*['\"]([^'\"]*)['\"])");
         for (std::sregex_iterator it(raw.begin(), raw.end(), re), end; it != end; ++it) {
             int const idx = std::stoi((*it)[1].str());
@@ -28,7 +25,6 @@ export namespace yolo::onnxmeta {
         return out;
     }
 
-    /// Read Ultralytics `names` custom metadata from an ONNX session, if present.
     std::vector<std::string> try_get_exported_class_names(Ort::Session const& session)
     {
         Ort::AllocatorWithDefaultOptions allocator;
@@ -44,4 +40,4 @@ export namespace yolo::onnxmeta {
         return parse_ultralytics_names_metadata(std::string(p));
     }
 
-} // namespace yolo::onnxmeta
+}
