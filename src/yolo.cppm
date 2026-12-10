@@ -1,5 +1,6 @@
 export module yolo;
 
+export import yolo.core.status;
 export import yolo.core.types;
 export import yolo.core.version;
 export import yolo.core.utils;

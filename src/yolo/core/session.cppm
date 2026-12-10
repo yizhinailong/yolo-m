@@ -47,7 +47,7 @@ export namespace yolo {
             m_session = Ort::Session(m_env, modelPath.c_str(), m_session_options);
 #endif
 
-            introspectSession(modelPath);
+            introspectSession();
         }
 
         /// @brief Constructor - initializes the ONNX model from an in-memory buffer
@@ -74,7 +74,7 @@ export namespace yolo {
 
             m_session = Ort::Session(m_env, modelData, modelSize, m_session_options);
 
-            introspectSession("<memory buffer, " + std::to_string(modelSize) + " bytes>");
+            introspectSession();
         }
 
         virtual ~OrtSessionBase() = default;
@@ -281,19 +281,13 @@ export namespace yolo {
                 OrtCUDAProviderOptions cudaOptions{};
                 m_session_options.AppendExecutionProvider_CUDA(cudaOptions);
                 m_device = "gpu";
-                std::cout << "[INFO] Inference device: GPU (CUDA)" << std::endl;
             } else {
-                if (useGPU) {
-                    std::cout << "[WARNING] GPU requested but CUDA not available. Falling back to CPU." << std::endl;
-                }
                 m_device = "cpu";
-                std::cout << "[INFO] Inference device: CPU" << std::endl;
             }
         }
 
         /// @brief Read node names, shapes and metadata from an already-created session
-        /// @param modelLabel Human-readable model identifier used only for logging
-        void introspectSession(std::string const& modelLabel)
+        void introspectSession()
         {
             // Get node counts
             m_num_input_nodes = m_session.GetInputCount();
@@ -331,14 +325,6 @@ export namespace yolo {
             } else {
                 throw std::runtime_error("Invalid input tensor shape. Expected 4D tensor [N, C, H, W].");
             }
-
-            std::cout << "[INFO] Model loaded: " << modelLabel << std::endl;
-            std::cout << "[INFO] Input shape: " << m_input_shape.width << "x" << m_input_shape.height
-                      << (m_is_dynamic_input_shape ? " (dynamic)" : "") << std::endl;
-            std::cout << "[INFO] Batch size: "
-                      << (m_is_dynamic_batch_size ? std::string("dynamic") : std::to_string(m_model_batch_size))
-                      << std::endl;
-            std::cout << "[INFO] Inputs: " << m_num_input_nodes << ", Outputs: " << m_num_output_nodes << std::endl;
 
             try {
                 m_exported_class_names_from_metadata = onnxmeta::try_get_exported_class_names(m_session);

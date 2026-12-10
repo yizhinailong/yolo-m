@@ -66,6 +66,13 @@ namespace {
 
         try {
             YOLODetector detector{ std::string{ model_path }, std::string{ labels_path } };
+            std::println("Inference device: {}", detector.GetDevice());
+            cv::Size const input_shape = detector.GetInputShape();
+            std::println(
+                "Input shape: {}x{}{}",
+                input_shape.width,
+                input_shape.height,
+                detector.IsDynamicInputShape() ? " (dynamic)" : "");
             std::filesystem::create_directories(output_dir);
 
             for (auto const& image_path : image_files) {

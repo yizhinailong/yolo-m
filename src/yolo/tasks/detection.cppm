@@ -62,7 +62,11 @@ export namespace yolo::det {
             : OrtSessionBase(modelPath, useGPU),
               m_version(version)
         {
-            m_class_names = utils::get_class_names(labelsPath);
+            auto classNames = utils::get_class_names(labelsPath);
+            if (!classNames) {
+                throw std::runtime_error(classNames.error().ToString());
+            }
+            m_class_names = std::move(*classNames);
             m_class_colors = drawing::generate_colors(m_class_names);
 
             // Pre-allocate inference buffer
@@ -153,11 +157,9 @@ export namespace yolo::det {
             if (SupportsBatchSize(images.size()) && allOutputsAreFloat()) {
                 try {
                     return batchDetectPacked(images, confThreshold, iouThreshold);
-                } catch (Ort::Exception const& e) {
+                } catch (Ort::Exception const&) {
                     // Some exports declare a dynamic batch dimension the graph cannot
                     // actually run (hard-coded Reshape targets, for instance).
-                    std::cerr << "[WARNING] Batched inference failed (" << e.what()
-                              << "). Falling back to per-image inference." << std::endl;
                 }
             }
 

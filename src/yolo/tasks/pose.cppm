@@ -5,6 +5,9 @@ module;
 export module yolo.tasks.pose;
 
 import std;
+
+export import yolo.core.status;
+
 import mcpplibs.mwrap.opencv;
 import mcpplibs.mwrap.onnxruntime;
 import yolo.core.types;
@@ -68,7 +71,11 @@ export namespace yolo::pose {
         {
 
             if (!labelsPath.empty()) {
-                m_class_names = utils::get_class_names(labelsPath);
+                auto classNames = utils::get_class_names(labelsPath);
+                if (!classNames) {
+                    throw std::runtime_error(classNames.error().ToString());
+                }
+                m_class_names = std::move(*classNames);
             } else {
                 m_class_names = { "person" };
             }
@@ -113,8 +120,8 @@ export namespace yolo::pose {
         /// @param image Input image (BGR format)
         /// @param confThreshold Confidence threshold
         /// @param iouThreshold IoU threshold for NMS
-        /// @return Vector of pose results
-        std::vector<PoseResult> Detect(
+        /// @return Pose results, or a NotSupported status for an unsupported model output shape
+        Result<std::vector<PoseResult>> Detect(
             cv::Mat const& image,
             float confThreshold = 0.4f,
             float iouThreshold = 0.5f)
@@ -145,7 +152,7 @@ export namespace yolo::pose {
         /// @note Batched runs letterbox every image to the model input shape, so a
         ///       dynamic-input-shape model can return slightly different keypoints
         ///       than Detect(), which picks a per-image stride-aligned shape.
-        virtual std::vector<std::vector<PoseResult>> BatchDetect(
+        virtual Result<std::vector<std::vector<PoseResult>>> BatchDetect(
             std::vector<cv::Mat> const& images,
             float confThreshold = 0.4f,
             float iouThreshold = 0.5f)
@@ -158,17 +165,19 @@ export namespace yolo::pose {
             if (SupportsBatchSize(images.size()) && allOutputsAreFloat()) {
                 try {
                     return batchDetectPacked(images, confThreshold, iouThreshold);
-                } catch (Ort::Exception const& e) {
+                } catch (Ort::Exception const&) {
                     // Some exports declare a dynamic batch dimension the graph cannot
                     // actually run (hard-coded Reshape targets, for instance).
-                    std::cerr << "[WARNING] Batched inference failed (" << e.what()
-                              << "). Falling back to per-image inference." << std::endl;
                 }
             }
 
             results.reserve(images.size());
             for (auto const& image : images) {
-                results.push_back(Detect(image, confThreshold, iouThreshold));
+                auto poseResults = Detect(image, confThreshold, iouThreshold);
+                if (!poseResults) {
+                    return std::unexpected{ std::move(poseResults).error() };
+                }
+                results.push_back(std::move(*poseResults));
             }
             return results;
         }
@@ -252,7 +261,7 @@ export namespace yolo::pose {
 
         /// @brief Single batched ONNX call plus per-image postprocessing
         /// Throws Ort::Exception if the model cannot run the requested batch size.
-        std::vector<std::vector<PoseResult>> batchDetectPacked(
+        Result<std::vector<std::vector<PoseResult>>> batchDetectPacked(
             std::vector<cv::Mat> const& images,
             float confThreshold,
             float iouThreshold)
@@ -267,14 +276,18 @@ export namespace yolo::pose {
             for (int64_t i = 0; i < batchSize; ++i) {
                 // Zero-copy [1, ...] views so the regular postprocessing runs unchanged
                 std::vector<Ort::Value> itemTensors = sliceOutputBatch(outputTensors, i, batchSize);
-                results.push_back(postprocess(images[static_cast<size_t>(i)].size(), letterboxSize, itemTensors, confThreshold, iouThreshold));
+                auto itemResults = postprocess(images[static_cast<size_t>(i)].size(), letterboxSize, itemTensors, confThreshold, iouThreshold);
+                if (!itemResults) {
+                    return std::unexpected{ std::move(itemResults).error() };
+                }
+                results.push_back(std::move(*itemResults));
             }
 
             return results;
         }
 
         /// @brief Postprocess pose detection outputs
-        std::vector<PoseResult> postprocess(
+        Result<std::vector<PoseResult>> postprocess(
             cv::Size const& originalSize,
             cv::Size const& resizedShape,
             std::vector<Ort::Value> const& outputTensors,
@@ -296,11 +309,16 @@ export namespace yolo::pose {
             } else if (outputShape.size() == 3 && outputShape[1] == expectedFeaturesV8) {
                 // YOLOv8/v11 format: [1, 56, num_detections]
                 return postprocessV8(originalSize, resizedShape, rawOutput, outputShape, confThreshold, iouThreshold);
-            } else {
-                std::cerr << "[ERROR] Unsupported pose model output shape: ["
-                          << outputShape[0] << ", " << outputShape[1] << ", " << outputShape[2] << "]" << std::endl;
-                return {};
             }
+
+            std::string shape;
+            for (auto const dim : outputShape) {
+                if (!shape.empty()) {
+                    shape += ", ";
+                }
+                shape += std::to_string(dim);
+            }
+            return std::unexpected{ Status::NotSupported("unsupported pose model output shape", std::format("[{}]", shape)) };
         }
 
         /// @brief Postprocess YOLOv8/v11 pose detection outputs (requires NMS)

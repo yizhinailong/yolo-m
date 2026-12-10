@@ -116,8 +116,12 @@ export namespace yolo::cls {
             m_session = Ort::Session(m_env, modelPath.c_str(), m_session_options);
 #endif
 
-            introspectSession(modelPath);
-            m_class_names = utils::get_class_names(labelsPath);
+            introspectSession();
+            auto classNames = utils::get_class_names(labelsPath);
+            if (!classNames) {
+                throw std::runtime_error(classNames.error().ToString());
+            }
+            m_class_names = std::move(*classNames);
         }
 
         /// @brief Constructor loading the model from memory instead of a file
@@ -146,7 +150,7 @@ export namespace yolo::cls {
 
             m_session = Ort::Session(m_env, modelData, modelSize, m_session_options);
 
-            introspectSession("<memory buffer, " + std::to_string(modelSize) + " bytes>");
+            introspectSession();
             m_class_names = classNames;
         }
 
@@ -212,11 +216,9 @@ export namespace yolo::cls {
             if (canBatch) {
                 try {
                     return batchClassifyPacked(images);
-                } catch (Ort::Exception const& e) {
+                } catch (Ort::Exception const&) {
                     // Some exports declare a dynamic batch dimension the graph cannot
                     // actually run (hard-coded Reshape targets, for instance).
-                    std::cerr << "[WARNING] Batched inference failed (" << e.what()
-                              << "). Falling back to per-image inference." << std::endl;
                 }
             }
 
@@ -335,15 +337,11 @@ export namespace yolo::cls {
             if (useGPU && std::find(providers.begin(), providers.end(), "CUDAExecutionProvider") != providers.end()) {
                 OrtCUDAProviderOptions cudaOptions{};
                 m_session_options.AppendExecutionProvider_CUDA(cudaOptions);
-                std::cout << "[INFO] Classification using GPU (CUDA)" << std::endl;
-            } else {
-                std::cout << "[INFO] Classification using CPU" << std::endl;
             }
         }
 
         /// @brief Read node names, shapes and class count from an already-created session
-        /// @param modelLabel Human-readable model identifier used only for logging
-        void introspectSession(std::string const& modelLabel)
+        void introspectSession()
         {
             Ort::AllocatorWithDefaultOptions allocator;
 
@@ -378,13 +376,6 @@ export namespace yolo::cls {
             } else if (outputShape.size() == 1) {
                 m_num_classes = static_cast<int>(outputShape[0]);
             }
-
-            std::cout << "[INFO] Classification model loaded: " << modelLabel << std::endl;
-            std::cout << "[INFO] Input shape: " << m_input_image_shape.width << "x" << m_input_image_shape.height << std::endl;
-            std::cout << "[INFO] Batch size: "
-                      << (m_is_dynamic_batch_size ? std::string("dynamic") : std::to_string(m_model_batch_size))
-                      << std::endl;
-            std::cout << "[INFO] Number of classes: " << m_num_classes << std::endl;
         }
 
         /// @brief Preprocess image for classification into the shared input buffer

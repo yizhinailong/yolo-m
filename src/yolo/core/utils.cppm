@@ -6,6 +6,8 @@ export module yolo.core.utils;
 
 import std;
 
+export import yolo.core.status;
+
 // ============================================================================
 // YOLO Core Utilities
 // ============================================================================
@@ -62,8 +64,8 @@ export namespace yolo::utils {
 
     /// @brief Load class names from a file (one class name per line)
     /// @param path Path to the class names file
-    /// @return Vector of class names
-    inline std::vector<std::string> get_class_names(std::string const& path)
+    /// @return Class names, or an IO error when the file cannot be read
+    inline Result<std::vector<std::string>> get_class_names(std::string const& path)
     {
         std::vector<std::string> classNames;
         std::string const p = trim_string(path);
@@ -73,8 +75,7 @@ export namespace yolo::utils {
         std::ifstream infile(p);
 
         if (!infile) {
-            std::cerr << "[ERROR] Failed to open class names file: " << p << std::endl;
-            return classNames;
+            return std::unexpected{ Status::IOError("failed to open class names file", p) };
         }
 
         std::string line;
@@ -88,37 +89,37 @@ export namespace yolo::utils {
             }
         }
 
+        if (infile.bad()) {
+            return std::unexpected{ Status::IOError("failed to read class names file", p) };
+        }
+
         return classNames;
     }
 
     /// @brief Read a whole file into memory
     /// @param path Path to the file
-    /// @return File contents; empty vector on failure
+    /// @return File contents, or a status describing why it could not be read
     /// @note Convenience helper for the in-memory model-loading constructors. Real
     ///       callers typically get their bytes from an encrypted store, a network
     ///       stream or an embedded resource instead.
-    inline std::vector<uint8_t> read_file_bytes(std::string const& path)
+    inline Result<std::vector<uint8_t>> read_file_bytes(std::string const& path)
     {
-        std::vector<uint8_t> bytes;
         std::ifstream file(path, std::ios::binary | std::ios::ate);
 
         if (!file) {
-            std::cerr << "[ERROR] Failed to open file: " << path << std::endl;
-            return bytes;
+            return std::unexpected{ Status::IOError("failed to open file", path) };
         }
 
         std::streamsize const size = file.tellg();
         if (size <= 0) {
-            std::cerr << "[ERROR] File is empty: " << path << std::endl;
-            return bytes;
+            return std::unexpected{ Status::Corruption("file is empty", path) };
         }
 
         file.seekg(0, std::ios::beg);
-        bytes.resize(static_cast<size_t>(size));
+        std::vector<uint8_t> bytes(static_cast<size_t>(size));
 
         if (!file.read(reinterpret_cast<char*>(bytes.data()), size)) {
-            std::cerr << "[ERROR] Failed to read file: " << path << std::endl;
-            bytes.clear();
+            return std::unexpected{ Status::IOError("failed to read file", path) };
         }
 
         return bytes;
